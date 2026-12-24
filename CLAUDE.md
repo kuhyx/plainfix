@@ -1,0 +1,31 @@
+## Commands
+
+- run: `flutter run`
+- test: `flutter test --reporter=compact`
+- test-changed: `scripts/test_changed.sh`
+- lint: `flutter analyze`
+- coverage: `flutter test --coverage --reporter=compact && scripts/check_coverage.sh`
+- coverage-gaps: `coverage-gaps coverage/lcov.info`
+- build-apk: `scripts/build_apk.sh prep`, then `dart`, `kotlin`, `assemble` (one call each)
+- deploy: `~/.claude/scripts/phone_deploy.sh . --release`
+
+## Layout
+
+- `lib/core/`: the repair, its operations, the prompt and the reading of
+  Claude's answer. Pure Dart, shared by the app and the host.
+- `lib/rules/`: the word rules. `plain_words*.dart` is made by
+  `tool/build_word_list.dart`, never edited by hand, and is not MIT
+  (DOCS-third-party.md).
+- `lib/host/` + `bin/plainfix_host.dart`: the server on the PC. It runs the
+  signed-in `claude` program and turns video and sound into pictures and text.
+- `lib/app/`: the screens and the two ways to reach Claude: the linked PC, or
+  copy and paste (the only way in the browser version, `SITE_APP=true`).
+
+## Project rules
+
+- 100% of the lines in `lib/` are tested; CI fails on one that is not.
+- Claude is used through the plan, never the API: the host drops
+  `ANTHROPIC_API_KEY` from what it passes on.
+- The word rules are checked in code. A guide that breaks one goes back to
+  Claude with the exact words; do not move that check into the prompt.
+- Every price in a guide says whether Claude saw it on the shop's page.

@@ -38,7 +38,7 @@ THE GUIDE
 - One step is one move of the hand. Six screws of one kind in one place may be one step; a new place or size is a new step. Never skip what seems clear to you: power off, plugs out, where to put the screws, how to put all of it back, and a test at the end.
 - "done" is what the user sees, hears or feels when the step worked.
 - "warning" only where the user could get hurt or break something; else "".
-- "parts": all the user must buy, tools too, and nothing that is not needed. "exactName" is what to type into a shop's search and may be any words. "seen" is true only if you opened that shop page in this turn and saw the price there. Prefer a direct link to the item, in a shop that sends to the user's land. No price found: null.
+- "parts": all the user must buy, tools too, and nothing that is not needed. "exactName" is what to type into a shop's search and may be any words. "seen" is true only if you opened that shop page in this turn and saw the price there. Prefer a direct link to the item, in a shop that sends to the user's land and sells in its money. If the item is used and not new, "why" says so: "It is a used part." No price found: null.
 - "sources": the pages you really used.
 
 THE WORD RULES (a program checks them and sends the guide back if one is broken)

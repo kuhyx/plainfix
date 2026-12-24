@@ -1,12 +1,12 @@
 {
-    "name": "plainfix",
-    "short_name": "plainfix",
+    "name": "Plainfix",
+    "short_name": "Plainfix",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#211D1B",
+    "theme_color": "#211D1B",
+    "description": "Show what is broken. Claude finds the fault and you get a repair guide in tiny steps and very plain words.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

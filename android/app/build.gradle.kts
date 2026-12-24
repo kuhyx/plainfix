@@ -1,7 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Release signing key, kept out of the repo. A CI job can write key.properties
+// from repository secrets; without the file the build falls back to
+// the debug key so `flutter run --release` still works. Every release APK is
+// signed with the one shared key, so updates install over each other instead
+// of forcing an uninstall.
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -29,13 +41,35 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            // Falls back to the debug key only when key.properties is absent
+            // (a fresh clone or a local run), so `flutter run --release` works.
+            // CI re-checks the signature afterwards and refuses to publish a
+            // debug-signed APK.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
+        }
+    }
+}
+
+// lintVitalRelease runs on every release build and only advises. The staged
+// build (scripts/build_apk.sh) excludes it with -x, so the task must still
+// exist: disable it rather than turning lint off (checkReleaseBuilds = false
+// removes the task and breaks that -x). A one-shot build skips it too.
+tasks.configureEach {
+    if (name.startsWith("lintVital")) enabled = false
 }
 
 kotlin {
@@ -46,4 +80,16 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Release APKs are arm64-v8a only. `flutter build
+// --target-platform` filters Flutter's own libraries but not the prebuilt
+// ones plugins ship in their AARs, so those other-ABI copies are dropped
+// here. Debug keeps every ABI: the x86_64 emulator needs them.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            listOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**"),
+        )
+    }
 }

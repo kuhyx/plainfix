@@ -1,0 +1,11 @@
+[agent_ready]
+skip = "An app, not a website: the browser version is published through [site_app]."
+
+[site_app]
+name = "plainfix"
+title = "Plainfix"
+summary = "Tell Claude what is broken and get a repair guide in tiny steps and very plain words."
+kind = "tool"
+build = "scripts/build_site_app.sh"
+dist = "build/site"
+limits = "No link to a PC: you copy each question into your own Claude chat and paste the answer back."

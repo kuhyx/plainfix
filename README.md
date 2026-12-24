@@ -1,14 +1,65 @@
-# plainfix
+# Plainfix
 
-Show what is broken, get a repair guide in very plain words.
+Show what is broken. Claude finds the fault, and you get a repair guide in tiny
+steps and very plain words.
 
-**Early work: only the word-rule checker exists so far.**
+[Try it in the browser](https://kuhy.duckdns.org/apps/plainfix/)
 
-Planned: send photos, video or text; Claude researches the fault, asks for what
-is missing, then writes one small step at a time, checks your work, and lists
-the parts to buy. It will use a signed-in Claude CLI on your own PC, not an API key.
+## What it does
 
-Guide words must be common and one syllable long. Any other word needs a
-glossary entry, which `lib/rules/plain_rules.dart` checks.
+1. You send photos, videos (with sound) and a few words: what is wrong, the
+   name, the model, the serial number, whatever you can find.
+2. Claude reads all of it and searches the web: service manuals, repair sites,
+   forums, shops. If something is missing, it asks you for it.
+3. You get a guide. One step is one move of the hand.
+4. You tick each step. You can also send a photo, a video or a message, and
+   Claude checks whether the step was done right.
+5. If you need parts or tools, you get a list with prices, shops and links. Each
+   price says whether Claude really saw it on the shop's page.
 
-Test: `flutter test --coverage`. License: MIT.
+If the work could kill you (open mains power, gas, a swollen battery), there is
+no guide. Claude tells you who to call.
+
+## The word rules
+
+A guide may use only words that are among the 10,000 most used and have one
+syllable, in short sentences: who, does, what. Any other word needs an entry in
+the guide's glossary, and that entry must keep the same rules. A program checks
+this, not Claude: a guide that breaks a rule goes back with the exact words that
+broke it.
+
+## Set it up
+
+Claude runs on your own PC, on your normal Claude plan. No API key is needed.
+
+You need [Flutter](https://docs.flutter.dev/get-started/install), the
+[`claude` program](https://code.claude.com/docs) signed in to your plan,
+`ffmpeg`, and, for speech, `whisper-cli` from
+[whisper.cpp](https://github.com/ggerganov/whisper.cpp).
+
+```sh
+flutter pub get
+scripts/get_speech_model.sh           # once, 466 MB, only for speech
+dart run bin/plainfix_host.dart --lan # prints an address and a code
+flutter run                           # the app, on a phone or on the PC
+```
+
+In the app, open "Your PC" and type the address and the code. The phone must be
+on the same network as the PC. The host needs no other setup; `--help` lists the
+model, the effort and the port.
+
+Without a PC, the app still works by copy and paste: you put its question into
+your own Claude chat and paste the answer back.
+
+## Test it
+
+```sh
+flutter test --coverage && scripts/check_coverage.sh
+```
+
+Every line of `lib/` is tested, and CI fails on one that is not.
+
+## License
+
+MIT, except the word list in `lib/rules/plain_words*.dart`, which is CC BY-SA
+4.0. See [DOCS-third-party.md](DOCS-third-party.md).
