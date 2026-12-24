@@ -78,6 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: _code,
                 autocorrect: false,
+                enableSuggestions: false,
                 decoration: const InputDecoration(labelText: 'Code'),
               ),
               const SizedBox(height: AppSpacing.lg),
