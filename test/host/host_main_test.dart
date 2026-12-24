@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';
+import 'package:plainfix/core/work.dart';
 import 'package:plainfix/host/host_main.dart';
 import 'package:plainfix/host/host_server.dart';
 import 'package:plainfix/host/media_prep.dart';
@@ -61,10 +63,14 @@ void main() {
   );
 
   test('files go in and out, and an op starts a turn', () async {
+    final gate = Completer<void>();
     final server = (await start(
       ['--port', '0', '--data', data.path],
-      ask: (prompt, {required folder, onProgress}) async =>
-          '{"kind":"stop","message":"Call a pro."}',
+      ask: (prompt, {required folder, required log}) async {
+        log.put(StepKind.think, 'Thinks', text: 'It is gas.');
+        await gate.future;
+        return '{"kind":"stop","message":"Call a pro."}';
+      },
     ))!;
     addTearDown(() => server.close(force: true));
     expect(said.join('\n'), contains('http://127.0.0.1:${server.port}'));
@@ -84,6 +90,23 @@ void main() {
     final (status, body) = await send(server, 'POST', '/api/ops', body: op);
     expect(status, 200);
     expect((jsonDecode(body) as Map)['status'], 'thinking');
+
+    const work = '/api/work/repair-1';
+    Work? seen;
+    await Future.doWhile(() async {
+      final (_, body) = await send(server, 'GET', work);
+      seen = Work.fromJson((jsonDecode(body) as Map).cast());
+      return seen!.steps.last.kind != StepKind.think;
+    });
+    expect(seen!.steps.last.text, 'It is gas.');
+    final (_, news) = await send(
+      server,
+      'GET',
+      '$work?run=${seen!.run}&from=${seen!.steps.length}',
+    );
+    expect((jsonDecode(news) as Map)['steps'], hasLength(1));
+    gate.complete();
+
     await Future.doWhile(() async {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       return (await send(
@@ -96,6 +119,7 @@ void main() {
       (await send(server, 'GET', '/api/repairs')).$2,
       allOf(contains('"stopped"'), contains('"progress":""')),
     );
+    expect(await send(server, 'GET', work), (200, 'null'));
     final gone = jsonEncode(
       DeleteRepair(repairId: 'repair-1', at: t0).toJson(),
     );
@@ -120,7 +144,7 @@ void main() {
     final server = await HostServer(
       RepairHost(
         store: store,
-        ask: (_, {required folder, onProgress}) async => '',
+        ask: (_, {required folder, required log}) async => '',
         prep: const MediaPrep(),
         rules: const PlainRules({}),
       ),

@@ -11,16 +11,18 @@ import 'repair_screen.dart';
 import 'sample.dart';
 import 'settings_screen.dart';
 
-/// Where a repair stands, in one line.
-String statusLine(Repair r, {required bool byHand}) => switch (r.status) {
-  Status.thinking when byHand => 'Your turn: take it to Claude',
-  Status.thinking => 'Claude is at work',
-  Status.asking => 'Claude asks you something',
-  Status.ready when r.isDone => 'All steps are done',
-  Status.ready => '${r.ticks.length} of ${r.guide!.steps.length} steps done',
-  Status.stopped => 'Do not fix this at home',
-  Status.failed => 'Something went wrong',
-};
+/// Where a repair stands, in one line; [stage] is how far Claude's turn is.
+String statusLine(Repair r, {required bool byHand, required String stage}) =>
+    switch (r.status) {
+      Status.thinking when byHand => 'Your turn: take it to Claude',
+      Status.thinking => stage,
+      Status.asking => 'Claude asks you something',
+      Status.ready when r.isDone => 'All steps are done',
+      Status.ready =>
+        '${r.ticks.length} of ${r.guide!.steps.length} steps done',
+      Status.stopped => 'Do not fix this at home',
+      Status.failed => 'Something went wrong',
+    };
 
 IconData _statusIcon(Repair r) => switch (r.status) {
   Status.thinking => Icons.hourglass_top,
@@ -126,7 +128,13 @@ class HomeScreen extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    statusLine(r, byHand: app.byHand(r.id)),
+                                    statusLine(
+                                      r,
+                                      byHand: app.byHand(r.id),
+                                      stage: app.stage(r.id),
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   onTap: () =>
                                       _open(Navigator.of(context), r.id),

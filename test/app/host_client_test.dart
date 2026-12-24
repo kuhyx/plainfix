@@ -55,6 +55,12 @@ void main() {
     expect(await why('http://pc:8790'), 'Your PC does not answer.');
   });
 
+  test('a PC that cannot tell what is done gives null', () async {
+    for (final (status, body) in [(404, ''), (200, 'null'), (200, '<html>')]) {
+      expect(await answering(status, body).work('repair-1', null), isNull);
+    }
+  });
+
   test('a file the PC does not have is null', () async {
     expect(await answering(404, '').media('repair-1', 'abcd.jpg'), isNull);
     expect(await answering(200, 'x').media('repair-1', 'abcd.jpg'), [120]);

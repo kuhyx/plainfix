@@ -11,6 +11,7 @@ steps and very plain words.
    name, the model, the serial number, whatever you can find.
 2. Claude reads all of it and searches the web: service manuals, repair sites,
    forums, shops. If something is missing, it asks you for it.
+   Meanwhile you see each step live: what it searches, reads and thinks.
 3. You get a guide. One step is one move of the hand.
 4. You tick each step. You can also send a photo, a video or a message, and
    Claude checks whether the step was done right.

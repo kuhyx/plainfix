@@ -5,15 +5,17 @@ import '../core/ops.dart';
 import '../core/prompt.dart';
 import '../core/repair.dart';
 import '../core/reply.dart';
+import '../core/work.dart';
 import '../rules/plain_rules.dart';
 import 'claude_cli.dart';
 import 'media_prep.dart';
 import 'repair_store.dart';
+import 'work_log.dart';
 
 typedef AskClaude = Future<String> Function(
   String prompt, {
   required Directory folder,
-  void Function(String doing)? onProgress,
+  required WorkLog log,
 });
 
 /// Takes what the user did, and gives Claude its turn when it is due.
@@ -37,10 +39,10 @@ class RepairHost {
   final int fixRounds;
 
   final _running = <String, Future<void>>{};
-  final _progress = <String, String>{};
+  final _work = <String, WorkLog>{};
 
-  /// What Claude is doing on repair [id] right now.
-  String progress(String id) => _progress[id] ?? '';
+  /// What was done in the turn that runs on repair [id]; null when none does.
+  WorkLog? work(String id) => _work[id];
 
   /// Picks up the turns that a stop of this program cut off.
   void resume() {
@@ -73,18 +75,19 @@ class RepairHost {
     if (repair.status != Status.thinking) return;
     _running[repair.id] ??= _turns(repair.id).whenComplete(() {
       _running.remove(repair.id);
-      _progress.remove(repair.id);
+      _work.remove(repair.id);
     });
   }
 
   /// Runs turns until Claude has answered the newest message.
   Future<void> _turns(String id) async {
+    final log = _work[id] = WorkLog(now);
     while (true) {
       final repair = store.read(id);
       if (repair == null || repair.status != Status.thinking) return;
       Repair Function(Repair) change;
       try {
-        final reply = await _turn(repair);
+        final reply = await _turn(repair, log);
         change = (latest) => reply.applyTo(latest, now().toUtc());
       } on Exception catch (e) {
         change = (latest) => latest.copyWith(
@@ -109,23 +112,26 @@ class RepairHost {
     }
   }
 
-  Future<Reply> _turn(Repair repair) async {
+  Future<Reply> _turn(Repair repair, WorkLog log) async {
     final folder = store.folder(repair.id);
-    void doing(String what) => _progress[repair.id] = what;
+    void doing(String what) => log.put(StepKind.stage, what);
 
     final told = <String, String>{};
-    for (final m in repair.messages.expand((m) => m.media)) {
-      doing('Gets your files ready');
+    final media = [...repair.messages.expand((m) => m.media)];
+    for (final (i, m) in media.indexed) {
+      doing(
+        'Gets your files ready: ${m.kind.name}, ${i + 1} of ${media.length}',
+      );
       told[m.id] = await prep.describe(m, folder);
     }
-    doing('Thinks');
+    doing('Hands it all to Claude');
     var prompt = buildPrompt(
       repair,
       describe: (m) => told[m.id]!,
       today: now(),
     );
     for (var round = 0; ; round++) {
-      final text = await ask(prompt, folder: folder, onProgress: doing);
+      final text = await ask(prompt, folder: folder, log: log);
       final judged = judge(text, rules);
       final reply = judged.reply;
       if (judged.isGood) return reply!;
@@ -137,7 +143,10 @@ class RepairHost {
           'Claude sent a reply that cannot be read: ${judged.problems.first}',
         );
       }
-      doing('Makes the words plain (${judged.problems.length} left)');
+      doing(
+        'Sends hard words back to Claude: ${judged.problems.length} left, '
+        'try ${round + 1} of $fixRounds',
+      );
       prompt = fixPrompt(text, judged.problems);
     }
   }

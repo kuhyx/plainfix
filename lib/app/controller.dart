@@ -10,6 +10,7 @@ import '../core/ops.dart';
 import '../core/prompt.dart';
 import '../core/repair.dart';
 import '../core/reply.dart';
+import '../core/work.dart';
 import '../rules/plain_rules.dart';
 import 'host_client.dart';
 import 'local_store.dart';
@@ -43,6 +44,10 @@ class AppController extends ChangeNotifier {
   final _readDangers = <String>{};
   final _sentMedia = <String>{};
   var _progress = <String, String>{};
+  final _work = <String, Work>{};
+
+  /// The file on its way to the PC now, for which repair.
+  ({String repairId, String line})? _sending;
   HostAddress? _host;
   String _trouble = '';
   Timer? _timer;
@@ -61,8 +66,44 @@ class AppController extends ChangeNotifier {
 
   Repair? repair(String id) => _repairs[id];
 
-  /// What Claude does on repair [id] right now.
-  String progress(String id) => _progress[id] ?? '';
+  /// All that was done in the turn that runs on repair [id], as far as known.
+  Work? work(String id) => _work[id];
+
+  bool _waits(String id) => _outbox.any((o) => o.repairId == id);
+
+  /// Whether a file is on its way to the PC.
+  bool get isSending => _sending != null;
+
+  /// Where the turn on repair [id] stands, in one line.
+  String stage(String id) {
+    if (_sending?.repairId == id) return _sending!.line;
+    if (_waits(id)) return 'Waits to go to your PC';
+    final now = _progress[id] ?? '';
+    return now.isEmpty ? 'Claude has it. Asks your PC how far it is' : now;
+  }
+
+  /// Asks the PC what was done on repair [id] since the last time.
+  Future<void> watch(String id) async {
+    final address = _host;
+    if (address == null || _waits(id)) return;
+    final before = _work[id];
+    final Work? work;
+    try {
+      work = await HostClient(address, _http).work(id, before);
+    } on Exception {
+      return; // The next sync tells the user why.
+    }
+    if (_closed) return;
+    if (work != null) {
+      _work[id] = work;
+      _progress[id] = work.steps.lastOrNull?.line ?? '';
+    } else if (before != null) {
+      // The turn has just ended: its reply is there.
+      _work.remove(id);
+      unawaited(sync());
+    }
+    notifyListeners();
+  }
 
   /// Whether the user carries this repair to Claude and back by hand.
   bool byHand(String id) => _host == null || _localOnly.contains(id);
@@ -244,6 +285,7 @@ class AppController extends ChangeNotifier {
     } on HostTrouble catch (e) {
       _trouble = e.message;
     } finally {
+      _sending = null;
       _syncing = false;
     }
     if (_closed || _host == null) return;
@@ -261,14 +303,22 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _sendMedia(HostClient client, RepairOp op) async {
-    for (final m in op.media) {
+    for (final (i, m) in op.media.indexed) {
       final bytes = _sentMedia.contains(m.id)
           ? null
           : await store.readMedia(m.id);
       if (bytes == null) continue;
+      _sending = (
+        repairId: op.repairId,
+        line:
+            'Sends file ${i + 1} of ${op.media.length} to your PC '
+            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB)',
+      );
+      notifyListeners();
       await client.putMedia(op.repairId, m.id, bytes);
       _sentMedia.add(m.id);
     }
+    _sending = null;
   }
 
   /// The PC's view, with what the user did since on top. A repair the PC does
@@ -289,6 +339,8 @@ class AppController extends ChangeNotifier {
             .fold<Repair?>(r, (repair, op) => op.apply(repair)),
       );
     }
+    // The next turn must not start with the steps of the last one.
+    _work.removeWhere((id, _) => _repairs[id]?.status != Status.thinking);
   }
 
   @override

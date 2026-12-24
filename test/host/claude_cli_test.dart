@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plainfix/core/work.dart';
 import 'package:plainfix/host/claude_cli.dart';
+import 'package:plainfix/host/work_log.dart';
 
 /// Runs a small shell script in place of `claude`.
 void main() {
@@ -43,7 +45,18 @@ void main() {
   });
 
   test('gives the answer back and tells what Claude does', () async {
-    final heard = <String>[];
+    final log = WorkLog();
+    Map<String, Object?> live(String type, Map<String, Object?> more) => {
+      'type': 'stream_event',
+      'event': {'type': type, ...more},
+    };
+    String starts(String block) => line(
+      live('content_block_start', {
+        'content_block': {'type': block},
+      }),
+    );
+    String delta(Map<String, Object?> d) =>
+        line(live('content_block_delta', {'delta': d}));
     Map<String, Object?> uses(String tool, Map<String, Object?> input) => {
       'type': 'assistant',
       'message': {
@@ -58,23 +71,54 @@ void main() {
         'read -r asked',
         'echo a stray line',
         'echo 5',
-        line({'type': 'system', 'subtype': 'init', 'apiKeySource': 'none'}),
+        line({
+          'type': 'system',
+          'subtype': 'init',
+          'apiKeySource': 'none',
+          'model': 'claude-opus-5-6',
+        }),
         line({
           'type': 'rate_limit_event',
           'rate_limit_info': {'status': 'allowed'},
         }),
+        starts('thinking'),
+        delta({
+          'type': 'thinking_delta',
+          'thinking': '',
+          'estimated_tokens': 400,
+        }),
+        delta({'type': 'thinking_delta', 'thinking': 'The fan '}),
+        delta({'type': 'thinking_delta', 'thinking': 'rubs.'}),
+        delta({'type': 'signature_delta', 'signature': 's'}),
+        starts('text'),
+        delta({'type': 'text_delta', 'text': ' '}),
+        delta({'type': 'text_delta', 'text': 'I look '}),
+        delta({'type': 'text_delta', 'text': 'it up.'}),
         line(uses('Read', {'file_path': 'a'})),
+        line(uses('Read', {'file_path': 'b'})),
         line(uses('WebSearch', {'query': 'fan noise'})),
         line(uses('WebFetch', {'url': 'https://ifixit.com/x'})),
+        line(uses('WebFetch', {})),
         line(uses('Other', {})),
+        starts('thinking'),
+        delta({'type': 'thinking_delta', 'thinking': 'Done.'}),
+        starts('text'),
+        delta({'type': 'text_delta', 'text': '{"kind":'}),
+        delta({'type': 'text_delta', 'text': '"talk"'}),
         r'''printf '{"type":"result","result":"%s in %s"}\n' "$asked" "$(basename "$PWD")"''',
       ].join('\n'),
-    ).ask('Hello', folder: folder, onProgress: heard.add);
+    ).ask('Hello', folder: folder, log: log);
     expect(answer, 'Hello in ${folder.uri.pathSegments.reversed.elementAt(1)}');
-    expect(heard, [
-      'Looks at your files',
-      'Searches: fan noise',
-      'Reads ifixit.com',
+    expect(log.by, 'Claude Opus 5.6, high effort');
+    expect(log.steps.map((s) => (s.kind, s.line, s.text)), [
+      (StepKind.think, 'Thinks (about 300 words)', 'The fan rubs.'),
+      (StepKind.say, 'Says', 'I look it up.'),
+      (StepKind.look, 'Looks at your files', ''),
+      (StepKind.search, 'Searches: fan noise', ''),
+      (StepKind.read, 'Reads ifixit.com', 'https://ifixit.com/x'),
+      (StepKind.read, 'Reads a web page', ''),
+      (StepKind.think, 'Thinks', 'Done.'),
+      (StepKind.write, 'Writes its answer (14 letters)', ''),
     ]);
   });
 
@@ -83,13 +127,16 @@ void main() {
       '${line({'type': 'system', 'subtype': 'init', 'apiKeySource': 'env'})}\n'
       'exec sleep 20',
     );
-    expect(fake.ask('x', folder: folder), fails('would bill an API key (env)'));
+    expect(
+      fake.ask('x', folder: folder, log: WorkLog()),
+      fails('would bill an API key (env)'),
+    );
   });
 
   test('stops when the plan is used up', () async {
     Future<String> limit(Map<String, Object?> info) =>
         cli(line({'type': 'rate_limit_event', 'rate_limit_info': info}))
-            .ask('x', folder: folder);
+            .ask('x', folder: folder, log: WorkLog());
     await expectLater(
       limit({'isUsingOverage': true}),
       fails('would bill extra'),
@@ -107,28 +154,42 @@ void main() {
   test('says how a turn broke', () async {
     await expectLater(
       cli(line({'type': 'result', 'is_error': true, 'result': 'z' * 400}))
-          .ask('x', folder: folder),
+          .ask('x', folder: folder, log: WorkLog()),
       fails('Claude could not finish: ${'z' * 300}…'),
     );
     await expectLater(
       cli(line({'type': 'result', 'subtype': 'error_max_turns'}))
-          .ask('x', folder: folder),
+          .ask('x', folder: folder, log: WorkLog()),
       fails('error_max_turns'),
     );
     await expectLater(
-      cli('echo sad >&2; exit 3').ask('x', folder: folder),
+      cli('echo sad >&2; exit 3').ask('x', folder: folder, log: WorkLog()),
       fails('Claude ended with code 3 and no answer. sad'),
     );
   });
 
   test('a turn that hangs is cut off', () {
     final fake = cli('exec sleep 20', timeout: const Duration(seconds: 1));
-    expect(fake.ask('x', folder: folder), fails('took more than 0 minutes'));
+    expect(
+      fake.ask('x', folder: folder, log: WorkLog()),
+      fails('took more than 0 minutes'),
+    );
   });
 
   test('a missing program is told in plain words', () {
     final none = ClaudeCli(systemPrompt: '', executable: '/no/such/claude');
-    expect(none.ask('x', folder: folder), fails('did not start'));
+    expect(
+      none.ask('x', folder: folder, log: WorkLog()),
+      fails('did not start'),
+    );
+  });
+
+  test('Opus 5.6 thinks hard, and lets us read along', () {
+    final a = ClaudeCli(systemPrompt: 'P').arguments;
+    expect(a[a.indexOf('--model') + 1], 'claude-opus-5-6');
+    expect(a[a.indexOf('--effort') + 1], 'high');
+    expect(a, contains('--include-partial-messages'));
+    expect(a[a.indexOf('--settings') + 1], '{"showThinkingSummaries":true}');
   });
 
   test('Claude may read its own folder and the web, nothing else', () {

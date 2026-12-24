@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plainfix/core/guide.dart';
 import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';
+import 'package:plainfix/core/work.dart';
 import 'package:plainfix/host/claude_cli.dart';
 import 'package:plainfix/host/media_prep.dart';
 import 'package:plainfix/host/repair_host.dart';
@@ -38,9 +39,9 @@ void main() {
     rules: PlainRules(plainWords),
     now: () => t0,
     fixRounds: 2,
-    ask: (prompt, {required folder, onProgress}) async {
+    ask: (prompt, {required folder, required log}) async {
       prompts.add(prompt);
-      onProgress!('Searches');
+      log.put(StepKind.search, 'Searches');
       return answers[prompts.length - 1]();
     },
   );
@@ -58,14 +59,16 @@ void main() {
     late RepairHost h;
     h = host([
       () {
-        expect(h.progress('repair-1'), 'Searches');
+        expect(h.work('repair-1')!.line, 'Searches');
         return guide(goodGuide());
       },
     ]);
     expect(h.handle(create())!.status, Status.thinking);
-    expect(h.progress('repair-1'), 'Gets your files ready');
+    final log = h.work('repair-1')!;
+    expect(log.line, 'Gets your files ready: photo, 1 of 1');
     await h.idle();
-    expect(h.progress('repair-1'), '');
+    expect(h.work('repair-1'), isNull);
+    expect(log.steps[1].line, 'Hands it all to Claude');
     expect(prompts.single, contains('a photo, read media/abcd.jpg'));
     final repair = store.read('repair-1')!;
     expect(repair.status, Status.ready);
@@ -78,8 +81,13 @@ void main() {
       () => guide(goodGuide()),
     ]);
     h.handle(create());
+    final log = h.work('repair-1')!;
     await h.idle();
     expect(prompts[1], contains('"remove" is hard'));
+    expect(
+      log.steps.map((s) => s.line),
+      contains('Sends hard words back to Claude: 1 left, try 1 of 2'),
+    );
     expect(store.read('repair-1')!.guide!.brokenRules, isEmpty);
   });
 

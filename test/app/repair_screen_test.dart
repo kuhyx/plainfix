@@ -116,9 +116,21 @@ void main() {
     app = controller(pc: pc);
     await app.connect(FakePc.address);
     await show(t, RepairScreen(app: app, repairId: 'repair-1'));
-    expect(find.text('Claude is at work. This can take a while.'), findsOne);
+    expect(find.textContaining('Asks your PC how far it is'), findsOne);
     pc.progress['repair-1'] = 'Reads ifixit.com';
     await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.text('Reads ifixit.com'), findsOne);
+
+    // No word of work when nobody knows.
+    pc.down = true;
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.text('Your PC does not answer.'), findsOne);
+    expect(find.text('Reads ifixit.com'), findsNothing);
+    pc.down = false;
+    await t.tap(find.text('Try again'));
+    await t.pump();
     await t.pump();
     expect(find.text('Reads ifixit.com'), findsOne);
     await unlink(t, app);

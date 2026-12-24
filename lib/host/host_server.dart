@@ -60,6 +60,17 @@ class HostServer {
         }
         final after = host.handle(op);
         _json(request, after == null ? null : _view(after));
+      case ('GET', ['api', 'work', final id]):
+        final asked = request.uri.queryParameters;
+        _json(
+          request,
+          host
+              .work(id)
+              ?.since(
+                asked['run'] ?? '',
+                int.tryParse('${asked['from']}') ?? 0,
+              ),
+        );
       case ('PUT', ['api', 'media', final id, final mediaId])
           when isSafeId(id) && isSafeMediaId(mediaId):
         await _save(request, store.mediaFile(id, mediaId));
@@ -78,7 +89,7 @@ class HostServer {
 
   Map<String, Object?> _view(Repair r) => {
     ...r.toJson(),
-    'progress': host.progress(r.id),
+    'progress': host.work(r.id)?.line ?? '',
   };
 
   void _json(HttpRequest request, Object? body) => request.response

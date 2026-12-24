@@ -10,6 +10,7 @@ import 'guide_view.dart';
 import 'notice.dart';
 import 'plain_text.dart';
 import 'talk_view.dart';
+import 'work_panel.dart';
 
 /// One repair: only the talk at first, and tabs once there is a guide.
 class RepairScreen extends StatelessWidget {
@@ -30,29 +31,28 @@ class RepairScreen extends StatelessWidget {
     await app.act(DeleteRepair(repairId: repairId, at: app.now().toUtc()));
   }
 
-  Widget? _notice(Repair r) {
-    final progress = app.progress(r.id);
-    return switch (r.status) {
-      Status.stopped => Notice(
-        'Do not fix this at home. ${r.messages.last.text}',
-        bad: true,
-      ),
-      Status.failed => Notice(
-        'Something went wrong: ${r.error}',
-        bad: true,
-        action: 'Try again',
-        onAction: () =>
-            app.act(RetryTurn(repairId: r.id, at: app.now().toUtc())),
-      ),
-      Status.thinking when !app.byHand(r.id) => Notice(
-        progress.isEmpty
-            ? 'Claude is at work. This can take a while.'
-            : progress,
-        busy: true,
-      ),
-      _ => null,
-    };
-  }
+  Widget? _notice(Repair r) => switch (r.status) {
+    Status.stopped => Notice(
+      'Do not fix this at home. ${r.messages.last.text}',
+      bad: true,
+    ),
+    Status.failed => Notice(
+      'Something went wrong: ${r.error}',
+      bad: true,
+      action: 'Try again',
+      onAction: () => app.act(RetryTurn(repairId: r.id, at: app.now().toUtc())),
+    ),
+    Status.thinking when app.byHand(r.id) => null,
+    // Not "at work" while the PC may not even have the question.
+    Status.thinking when app.trouble.isNotEmpty && !app.isSending => Notice(
+      app.trouble,
+      bad: true,
+      action: 'Try again',
+      onAction: app.sync,
+    ),
+    Status.thinking => WorkPanel(app: app, repairId: r.id),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

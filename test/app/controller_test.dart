@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plainfix/app/controller.dart';
 import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';
+import 'package:plainfix/core/work.dart';
+import 'package:plainfix/host/work_log.dart';
 
 import '../guides.dart';
 import '../repairs.dart';
@@ -98,11 +100,89 @@ void main() {
     pc.progress['repair-1'] = 'Searches: fan';
     await app.sync();
     expect(app.repair('repair-1')!.status, Status.thinking);
-    expect(app.progress('repair-1'), 'Searches: fan');
+    expect(app.stage('repair-1'), 'Searches: fan');
     pc.repairs['repair-1'] = aRepair();
     await app.sync();
     expect(app.repair('repair-1')!.guide, isNotNull);
-    expect(app.progress('none'), '');
+    expect(app.stage('none'), contains('Asks your PC how far it is'));
+  });
+
+  test('says that files are still on their way to the PC', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    final stages = <String>[];
+    pc
+      ..onFile = (() async => stages.add(app.stage('repair-1')))
+      ..onOp = () async {
+        stages.add(app.stage('repair-1'));
+        await app.watch('repair-1'); // Nothing to ask before the PC has it.
+        expect(app.isSending, isFalse);
+      };
+    final media = await app.keep([
+      (name: 'a.jpg', bytes: Uint8List(1700000)),
+      (name: 'b.jpg', bytes: bytes),
+    ]);
+    await app.act(create(media: media));
+    await settle();
+    expect(stages, [
+      'Sends file 1 of 2 to your PC (1.7 MB)',
+      'Sends file 2 of 2 to your PC (0.0 MB)',
+      'Waits to go to your PC',
+    ]);
+    expect(pc.calls.where((c) => c.contains('work')), isEmpty);
+  });
+
+  test('takes in Claude\'s work bit by bit, then the reply', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    pc.repairs['repair-1'] = aRepair(noGuide: true, status: Status.thinking);
+    await app.sync();
+    await app.watch('repair-1');
+    expect(app.work('repair-1'), isNull);
+
+    final log = pc.work['repair-1'] = WorkLog(() => t0);
+    log.put(StepKind.think, 'Thinks');
+    await app.watch('repair-1');
+    log
+      ..put(StepKind.think, 'Thinks', text: 'Hm.', grows: true)
+      ..put(StepKind.search, 'Searches: fan');
+    await app.watch('repair-1');
+    expect(app.work('repair-1')!.steps.map((s) => s.text), ['Hm.', '']);
+    expect(app.stage('repair-1'), 'Searches: fan');
+
+    // A net that drops for a moment takes nothing away.
+    pc.down = true;
+    await app.watch('repair-1');
+    expect(app.stage('repair-1'), 'Searches: fan');
+    pc.down = false;
+
+    // The list of repairs moves on too, when nobody watches this one.
+    log.put(StepKind.read, 'Reads ifixit.com');
+    await app.sync();
+    expect(app.stage('repair-1'), 'Reads ifixit.com');
+
+    pc.work.clear();
+    pc.repairs['repair-1'] = aRepair();
+    await app.watch('repair-1');
+    await settle();
+    expect(app.work('repair-1'), isNull);
+    expect(app.repair('repair-1')!.status, Status.ready);
+    await app.disconnect();
+    await app.watch('repair-1');
+  });
+
+  test('a new turn does not start with the steps of the last one', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    pc.repairs['repair-1'] = aRepair(noGuide: true, status: Status.thinking);
+    pc.work['repair-1'] = WorkLog(() => t0)..put(StepKind.think, 'Thinks');
+    await app.sync();
+    await app.watch('repair-1');
+    expect(app.work('repair-1'), isNotNull);
+    pc.work.clear();
+    pc.repairs['repair-1'] = aRepair();
+    await app.sync();
+    expect(app.work('repair-1'), isNull);
   });
 
   test('with the PC down, work waits and is sent later', () async {

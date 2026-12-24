@@ -15,9 +15,9 @@ import 'support.dart';
 void main() {
   test('says in one line where a repair stands', () {
     String line(Repair r, {bool byHand = false}) =>
-        statusLine(r, byHand: byHand);
+        statusLine(r, byHand: byHand, stage: 'Reads ifixit.com');
     final thinking = aRepair(status: Status.thinking);
-    expect(line(thinking), 'Claude is at work');
+    expect(line(thinking), 'Reads ifixit.com');
     expect(line(thinking, byHand: true), 'Your turn: take it to Claude');
     expect(line(aRepair(status: Status.asking)), 'Claude asks you something');
     expect(line(aRepair(ticks: {0})), '1 of 2 steps done');

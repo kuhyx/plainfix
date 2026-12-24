@@ -57,10 +57,14 @@ Future<HttpServer?> runHost(
       negatable: false,
       help: 'Let your phone in, not only this PC.',
     )
-    ..addOption('model', defaultsTo: 'opus', help: 'The Claude model.')
+    ..addOption(
+      'model',
+      defaultsTo: ClaudeCli.defaultModel,
+      help: 'The Claude model.',
+    )
     ..addOption(
       'effort',
-      defaultsTo: 'high',
+      defaultsTo: ClaudeCli.defaultEffort,
       help: 'low, medium, high, xhigh, max.',
     )
     ..addOption('data', defaultsTo: dataFolder(env).path)

@@ -11,6 +11,7 @@ import 'package:plainfix/app/host_client.dart';
 import 'package:plainfix/app/local_store.dart';
 import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';
+import 'package:plainfix/host/work_log.dart';
 import 'package:plainfix/rules/plain_rules.dart';
 import 'package:plainfix/rules/plain_words.dart';
 
@@ -46,6 +47,7 @@ class FakePc {
   final repairs = <String, Repair>{};
   final files = <String, Uint8List>{};
   final progress = <String, String>{};
+  final work = <String, WorkLog>{};
   final calls = <String>[];
   bool down = false;
   int? answerWith;
@@ -53,6 +55,9 @@ class FakePc {
 
   /// Runs while an op is on its way.
   Future<void> Function()? onOp;
+
+  /// Runs while a file is on its way.
+  Future<void> Function()? onFile;
 
   static final address = HostAddress(Uri.parse('http://pc:8790'), 'code');
 
@@ -68,7 +73,10 @@ class FakePc {
       case ('GET', ['repairs']):
         return _json([
           for (final r in repairs.values)
-            {...r.toJson(), 'progress': progress[r.id] ?? ''},
+            {
+              ...r.toJson(),
+              'progress': work[r.id]?.line ?? progress[r.id] ?? '',
+            },
         ]);
       case ('POST', ['ops']):
         if (refuse.isNotEmpty) return http.Response(refuse, 400);
@@ -79,7 +87,13 @@ class FakePc {
             : repairs[op.repairId] = after;
         await onOp?.call();
         return _json(after?.toJson());
+      case ('GET', ['work', final id]) when repairs.containsKey(id):
+        final asked = request.url.queryParameters;
+        return _json(
+          work[id]?.since(asked['run'] ?? '', int.parse(asked['from']!)),
+        );
       case ('PUT', ['media', _, final id]):
+        await onFile?.call();
         files[id] = request.bodyBytes;
         return http.Response('', 200);
       case ('GET', ['media', _, final id]) when files.containsKey(id):

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/json_read.dart';
+import '../core/work.dart';
+import 'work_log.dart';
 
 typedef StartProcess = Future<Process> Function(
   String executable,
@@ -28,12 +30,15 @@ class ClaudeCli {
   ClaudeCli({
     required this.systemPrompt,
     this.executable = 'claude',
-    this.model = 'opus',
-    this.effort = 'high',
+    this.model = defaultModel,
+    this.effort = defaultEffort,
     this.timeout = const Duration(minutes: 40),
     Map<String, String>? environment,
     this.start = Process.start,
   }) : environment = planEnvironment(environment ?? Platform.environment);
+
+  static const defaultModel = 'claude-opus-5-6';
+  static const defaultEffort = 'high';
 
   final String systemPrompt;
   final String executable;
@@ -59,6 +64,11 @@ class ClaudeCli {
     '--output-format',
     'stream-json',
     '--verbose',
+    // Each word as it comes, and Claude's thoughts in words; without the
+    // setting the thoughts come empty.
+    '--include-partial-messages',
+    '--settings',
+    '{"showThinkingSummaries":true}',
     '--model',
     model,
     '--effort',
@@ -80,12 +90,12 @@ class ClaudeCli {
     systemPrompt,
   ];
 
-  /// Claude's answer to [prompt], reading files under [folder]. [onProgress]
-  /// hears what it is doing.
+  /// Claude's answer to [prompt], reading files under [folder]. What it does
+  /// and thinks on the way goes to [log].
   Future<String> ask(
     String prompt, {
     required Directory folder,
-    void Function(String doing)? onProgress,
+    required WorkLog log,
   }) async {
     final Process process;
     try {
@@ -102,7 +112,7 @@ class ClaudeCli {
         'Claude Code on this PC and sign in with your plan.',
       );
     }
-    final turn = _Turn(onProgress ?? (_) {});
+    final turn = _Turn(log, effort);
     final timer = Timer(timeout, () {
       turn.failure ??= 'Claude took more than ${timeout.inMinutes} minutes.';
       process.kill(ProcessSignal.sigkill);
@@ -138,11 +148,20 @@ class ClaudeCli {
 
 /// Reads the stream of one turn.
 class _Turn {
-  _Turn(this.onProgress);
+  _Turn(this.log, this.effort);
 
-  final void Function(String) onProgress;
+  final WorkLog log;
+  final String effort;
   String? answer;
   String? failure;
+
+  /// The words of the block that comes in now, and how much Claude thought to
+  /// get to them: they are only a short form of its thoughts.
+  final _words = StringBuffer();
+  int _tokens = 0;
+
+  /// Whether the block that comes in now has a step in the log.
+  bool _noted = false;
 
   void read(String line) {
     final Object? event;
@@ -161,6 +180,9 @@ class _Turn {
               'Claude would bill an API key ($key), not your plan. '
               'Run "claude" and sign in with your plan.';
         }
+        log.by =
+            '${modelName(e['model'] as String? ?? 'Claude')}, '
+            '$effort effort';
       case 'rate_limit_event':
         final info = (e['rate_limit_info'] as Map? ?? {})
             .cast<String, Object?>();
@@ -170,12 +192,13 @@ class _Turn {
         } else if (info['status'] == 'rejected') {
           failure = 'Your plan is used up${_until(info['resetsAt'])}.';
         }
+      case 'stream_event':
+        _live((e['event'] as Map? ?? {}).cast());
       case 'assistant':
         final message = e['message'] as Map? ?? {};
         for (final block in message['content'] as List? ?? const []) {
           if (block is Map && block['type'] == 'tool_use') {
-            final doing = _doing(block.cast());
-            if (doing != null) onProgress(doing);
+            _tool(block.cast());
           }
         }
       case 'result':
@@ -193,15 +216,66 @@ class _Turn {
       ? ' until ${DateTime.fromMillisecondsSinceEpoch(epoch * 1000).toString().substring(0, 16)}'
       : '';
 
-  static String? _doing(Json tool) {
+  void _tool(Json tool) {
     final input = (tool['input'] as Map? ?? {}).cast<String, Object?>();
-    return switch (tool['name']) {
-      'Read' => 'Looks at your files',
-      'WebSearch' => 'Searches: ${input['query']}',
-      'WebFetch' =>
-        'Reads ${Uri.tryParse('${input['url']}')?.host ?? 'a web page'}',
-      _ => null,
-    };
+    switch (tool['name']) {
+      case 'Read':
+        log.put(StepKind.look, 'Looks at your files');
+      case 'WebSearch':
+        log.put(StepKind.search, 'Searches: ${input['query']}');
+      case 'WebFetch':
+        final url = '${input['url'] ?? ''}';
+        final site = Uri.tryParse(url)?.host ?? '';
+        log.put(
+          StepKind.read,
+          'Reads ${site.isEmpty ? 'a web page' : site}',
+          text: url,
+        );
+    }
+  }
+
+  /// Takes in a piece of what Claude thinks or writes.
+  void _live(Json event) {
+    switch (event['type']) {
+      case 'content_block_start':
+        _words.clear();
+        _tokens = 0;
+        _noted = false;
+        final block = event['content_block'] as Map? ?? {};
+        if (block['type'] == 'thinking') _note(StepKind.think, 'Thinks');
+      case 'content_block_delta':
+        final delta = (event['delta'] as Map? ?? {}).cast<String, Object?>();
+        switch (delta['type']) {
+          case 'thinking_delta':
+            _words.write(delta['thinking'] ?? '');
+            _tokens += delta['estimated_tokens'] as int? ?? 0;
+            // Four tokens are about three words.
+            final words = _tokens * 3 ~/ 4;
+            _note(
+              StepKind.think,
+              words == 0 ? 'Thinks' : 'Thinks (about $words words)',
+              text: _words.toString().trim(),
+            );
+          case 'text_delta':
+            _words.write(delta['text'] ?? '');
+            final text = _words.toString().trim();
+            if (text.isEmpty) return;
+            // The answer itself is JSON, no use to a reader.
+            if (text.startsWith(RegExp('[{`]'))) {
+              _note(
+                StepKind.write,
+                'Writes its answer (${text.length} letters)',
+              );
+            } else {
+              _note(StepKind.say, 'Says', text: text);
+            }
+        }
+    }
+  }
+
+  void _note(StepKind kind, String line, {String text = ''}) {
+    log.put(kind, line, text: text, grows: _noted);
+    _noted = true;
   }
 }
 

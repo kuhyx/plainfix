@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../core/json_read.dart';
 import '../core/ops.dart';
 import '../core/repair.dart';
+import '../core/work.dart';
 
 /// Where the PC is, and the code that lets this app in.
 class HostAddress {
@@ -79,12 +80,16 @@ class HostClient {
   Future<http.Response> _send(
     String method,
     List<String> path, {
+    Map<String, String>? query,
     Object? body,
     Duration timeout = const Duration(seconds: 20),
   }) async {
     final request = http.Request(
       method,
-      address.url.replace(pathSegments: ['api', ...path]),
+      address.url.replace(
+        pathSegments: ['api', ...path],
+        queryParameters: query,
+      ),
     )..headers['authorization'] = 'Bearer ${address.code}';
     if (body is Uint8List) request.bodyBytes = body;
     if (body is String) request.body = body;
@@ -119,6 +124,23 @@ class HostClient {
       );
     } on FormatException {
       throw const HostTrouble('This address is not a plainfix PC.');
+    }
+  }
+
+  /// What was done in the turn that runs on repair [id], added to [before];
+  /// null when no turn runs, or the PC is too old to tell.
+  Future<Work?> work(String id, Work? before) async {
+    final response = await _send(
+      'GET',
+      ['work', id],
+      query: {'run': ?before?.run, 'from': '${before?.steps.length ?? 0}'},
+    );
+    if (response.statusCode != 200) return null;
+    try {
+      final j = jsonDecode(response.body);
+      return j is Map ? Work.fromJson(j.cast(), before) : null;
+    } on FormatException {
+      return null;
     }
   }
 
