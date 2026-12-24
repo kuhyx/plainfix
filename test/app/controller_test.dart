@@ -1,0 +1,266 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:plainfix/app/controller.dart';
+import 'package:plainfix/core/ops.dart';
+import 'package:plainfix/core/repair.dart';
+
+import '../guides.dart';
+import '../repairs.dart';
+import 'support.dart';
+
+void main() {
+  CreateRepair create({String id = 'repair-1', List<Media> media = const []}) =>
+      CreateRepair(
+        repairId: id,
+        at: t0,
+        device: const Device(name: 'Fan'),
+        text: 'Loud',
+        media: media,
+      );
+  final delete = DeleteRepair(repairId: 'repair-1', at: t0);
+  final bytes = Uint8List.fromList([1, 2]);
+
+  /// An app linked to [pc].
+  Future<AppController> linked(FakePc pc, [MemoryStore? store]) async {
+    final app = controller(pc: pc, store: store);
+    await app.connect(FakePc.address);
+    return app;
+  }
+
+  test('all is still there after a restart', () async {
+    final store = MemoryStore();
+    final app = controller(store: store);
+    await app.load();
+    await app.act(create());
+    await app.addLocal(aRepair(id: 'repair-2'));
+    await app.dangersRead(aRepair(id: 'repair-2'));
+
+    final again = controller(store: store);
+    await again.load();
+    expect(again.repairs, hasLength(2));
+    expect(again.byHand('repair-2'), isTrue);
+    expect(again.mustReadDangers(aRepair(id: 'repair-2')), isFalse);
+    expect(again.mustReadDangers(aRepair()), isTrue);
+  });
+
+  test('files of a kind Claude cannot take are left out', () async {
+    final store = MemoryStore();
+    final kept = await controller(store: store).keep([
+      (name: 'IMG 1.JPG', bytes: bytes),
+      (name: 'notes.pdf', bytes: bytes),
+      (name: 'clip.mp4', bytes: bytes),
+    ]);
+    expect(kept.map((m) => m.kind), [MediaKind.photo, MediaKind.video]);
+    expect(isSafeMediaId(kept.first.id), isTrue);
+    expect(store.files.keys, kept.map((m) => m.id));
+  });
+
+  test('what the user does goes to the PC, files first', () async {
+    final pc = FakePc();
+    final store = MemoryStore();
+    final app = await linked(pc, store);
+    final media = await app.keep([(name: 'a.jpg', bytes: bytes)]);
+    pc.calls.clear();
+    await app.act(create(media: media));
+    await settle();
+    expect(pc.calls, [
+      'PUT media/repair-1/${media.single.id}',
+      'POST ops',
+      'GET repairs',
+    ]);
+    expect(pc.repairs.keys, ['repair-1']);
+    expect(app.byHand('repair-1'), isFalse);
+
+    await app.act(delete);
+    await settle();
+    expect(app.repairs, isEmpty);
+    expect(pc.repairs, isEmpty);
+    expect(store.files, isEmpty);
+  });
+
+  test('doing the same thing twice sends it once', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    await app.act(create());
+    await settle();
+    pc.calls.clear();
+    await app.act(create());
+    await settle();
+    expect(pc.calls, isEmpty);
+  });
+
+  test('Claude\'s work on the PC shows up here', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    pc.repairs['repair-1'] = aRepair(noGuide: true, status: Status.thinking);
+    pc.progress['repair-1'] = 'Searches: fan';
+    await app.sync();
+    expect(app.repair('repair-1')!.status, Status.thinking);
+    expect(app.progress('repair-1'), 'Searches: fan');
+    pc.repairs['repair-1'] = aRepair();
+    await app.sync();
+    expect(app.repair('repair-1')!.guide, isNotNull);
+    expect(app.progress('none'), '');
+  });
+
+  test('with the PC down, work waits and is sent later', () async {
+    final pc = FakePc()..repairs['repair-1'] = aRepair();
+    final app = await linked(pc);
+    pc.down = true;
+    await app.act(
+      SetTick(
+        repairId: 'repair-1',
+        at: t0,
+        step: 0,
+        stepText: goodGuide().steps.first.text,
+        done: true,
+      ),
+    );
+    await settle();
+    expect(app.repair('repair-1')!.ticks, {0});
+    expect(app.trouble, 'Your PC does not answer.');
+    pc.down = false;
+    await app.sync();
+    expect(app.trouble, '');
+    expect(pc.repairs['repair-1']!.ticks, {0});
+  });
+
+  test('what the user does during a sync is kept on top', () async {
+    final pc = FakePc()..repairs['repair-1'] = aRepair();
+    final app = await linked(pc);
+    SetTick tick(int step) => SetTick(
+      repairId: 'repair-1',
+      at: t0,
+      step: step,
+      stepText: goodGuide().steps[step].text,
+      done: true,
+    );
+    // The second tick comes after the outbox was emptied, before the list is
+    // in: hold the last call by adding it when the PC takes the first.
+    pc.onOp = () async {
+      pc.onOp = null;
+      await app.act(tick(1));
+    };
+    await app.act(tick(0));
+    await settle();
+    expect(app.repair('repair-1')!.ticks, {0, 1});
+    expect(pc.repairs['repair-1']!.ticks, {0, 1});
+  });
+
+  test('a thing the PC refuses is told and not sent again', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    pc.refuse = 'bad op';
+    await app.act(create());
+    await settle();
+    expect(app.trouble, 'Your PC refused something you did: bad op');
+    expect(
+      app.byHand('repair-1'),
+      isTrue,
+      reason: 'the PC does not know it, so it lives on here',
+    );
+  });
+
+  test('a repair the PC lost is not lost here', () async {
+    final pc = FakePc()..repairs['repair-1'] = aRepair();
+    final app = await linked(pc);
+    pc.repairs.clear();
+    await app.sync();
+    expect(app.repair('repair-1'), isNotNull);
+    expect(app.byHand('repair-1'), isTrue);
+    pc.repairs['repair-1'] = aRepair(ticks: {0});
+    await app.sync();
+    expect(app.repair('repair-1')!.ticks, isEmpty, reason: 'this one is ours');
+  });
+
+  test('linking fails when the PC says no, and unlinking stops it', () async {
+    final pc = FakePc()..answerWith = 401;
+    final app = controller(pc: pc);
+    await expectLater(app.connect(FakePc.address), throwsException);
+    expect(app.host, isNull);
+    pc.answerWith = null;
+    await app.connect(FakePc.address);
+    expect(app.host, isNotNull);
+    await app.disconnect();
+    expect(app.host, isNull);
+    pc.calls.clear();
+    await app.sync();
+    expect(pc.calls, isEmpty);
+  });
+
+  group('by hand', () {
+    String guide(String title) => jsonEncode({
+      'kind': 'guide',
+      'guide': goodGuide(title: title).toJson(),
+    });
+
+    test(
+      'the text for Claude holds the rules, the talk and the files',
+      () async {
+        final app = controller();
+        const media = [
+          Media('abcd.jpg', MediaKind.photo),
+          Media('abce.mp4', MediaKind.video),
+        ];
+        await app.act(create(media: media));
+        final text = app.handPrompt(app.repair('repair-1')!);
+        expect(text, contains('THE WORD RULES'));
+        expect(text, contains('photo 1, added to this chat'));
+        expect(text, contains('video 2, added to this chat'));
+      },
+    );
+
+    test('an answer is checked before it is used', () async {
+      final app = controller();
+      await app.act(create());
+      expect(await app.takeAnswer('repair-1', 'hm'), hasLength(1));
+      expect(await app.takeAnswer('repair-1', 'hm', anyway: true), isNotEmpty);
+      final hard = guide('Remove it');
+      expect(await app.takeAnswer('repair-1', hard), hasLength(1));
+      expect(app.repair('repair-1')!.guide, isNull);
+      expect(await app.takeAnswer('repair-1', hard, anyway: true), isEmpty);
+      expect(app.repair('repair-1')!.guide!.brokenRules, hasLength(1));
+      expect(
+        await app.takeAnswer('repair-1', guide('Fix it'), anyway: true),
+        isEmpty,
+      );
+      expect(app.repair('repair-1')!.guide!.brokenRules, isEmpty);
+    });
+
+    test('an answered repair stays here when a PC is linked later', () async {
+      final pc = FakePc();
+      final app = controller(pc: pc);
+      await app.act(create());
+      await app.takeAnswer('repair-1', '{"kind":"talk","message":"x"}');
+      await app.connect(FakePc.address);
+      expect(pc.repairs, isEmpty);
+      expect(app.byHand('repair-1'), isTrue);
+      await app.act(delete);
+      expect(app.repairs, isEmpty);
+    });
+  });
+
+  test('files come from here first, then from the PC', () async {
+    final pc = FakePc()
+      ..repairs['repair-1'] = aRepair()
+      ..files['abcd.jpg'] = bytes;
+    final store = MemoryStore();
+    final app = await linked(pc, store);
+    expect(await app.media('repair-1', 'abcd.jpg'), bytes);
+    expect(store.files.keys, ['abcd.jpg']);
+    expect(await app.media('repair-1', 'none.jpg'), isNull);
+    pc.down = true;
+    expect(await app.media('repair-1', 'abcd.jpg'), bytes);
+    expect(await app.media('repair-1', 'none.jpg'), isNull);
+    expect(await controller().media('repair-1', 'abcd.jpg'), isNull);
+  });
+
+  test('the defaults use the real clock, chance and network', () {
+    final app = AppController(store: MemoryStore(), rules: controller().rules);
+    addTearDown(app.dispose);
+    expect(app.newId(), isNot(app.newId()));
+    expect(isSafeId(app.newId()), isTrue);
+  });
+}
