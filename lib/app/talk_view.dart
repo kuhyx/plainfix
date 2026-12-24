@@ -167,7 +167,7 @@ class _HandPanelState extends State<HandPanel> {
       ),
       FilledButton(onPressed: _use, child: const Text('Use this answer')),
       if (_problems.isNotEmpty) ...[
-        Text('This answer has ${_problems.length} faults:'),
+        Text('Faults in this answer: ${_problems.length}'),
         for (final p in _problems.take(5)) Text('• $p'),
         OutlinedButton(
           onPressed: () => _copy(fixPrompt(_answer.text, _problems)),

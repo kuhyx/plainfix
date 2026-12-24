@@ -155,6 +155,7 @@ void main() {
 
   test('help and wrong options start nothing', () async {
     expect(await start(['--help']), isNull);
+    expect(await runHost(['--help'], say: said.add), isNull);
     expect(said.last, contains('--lan'));
     expect(await start(['--port', 'x']), isNull);
     expect(await start(['--nope']), isNull);
