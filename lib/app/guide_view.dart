@@ -58,7 +58,9 @@ class _GuideViewState extends State<GuideView> {
   @override
   Widget build(BuildContext context) {
     // A new guide can be shorter than the old one.
-    final page = _page.clamp(-1, _guide.steps.length);
+    final page = widget.app.mustReadDangers(widget.repair)
+        ? -1
+        : _page.clamp(-1, _guide.steps.length);
     return ListView(
       key: ValueKey(page),
       padding: const EdgeInsets.all(AppSpacing.md),
