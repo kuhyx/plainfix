@@ -60,6 +60,8 @@ reaches it in one of three ways:
 To keep the host running, also after a restart of the PC, run
 `scripts/install_host.sh` (Linux with systemd). It lets in only this PC, so use
 it with the cable or with HTTPS.
+Run it again to update the host: Claude goes on with its work meanwhile, and
+the app sends on what was on its way.
 
 Without a PC, the app still works by copy and paste: you put its question into
 your own Claude chat and paste the answer back.

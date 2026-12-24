@@ -1,13 +1,36 @@
+import 'dart:io';
+
 import '../core/json_read.dart';
 import '../core/work.dart';
 
 /// Notes what is done in a turn while it is done, for the app to show.
 class WorkLog {
-  WorkLog([this._now = DateTime.now]) : _start = _now();
+  /// A host that goes on with the turn of one before it puts the same steps
+  /// again; [times] is the file that tells both when each step began.
+  WorkLog([this._now = DateTime.now, File? times]) : _file = times {
+    if (times != null && times.existsSync()) {
+      _times.addAll(times.readAsLinesSync().map(int.tryParse).nonNulls);
+    }
+    _start = DateTime.fromMicrosecondsSinceEpoch(
+      _time(0, () => _now().microsecondsSinceEpoch),
+    );
+  }
 
   final DateTime Function() _now;
-  final DateTime _start;
+  final File? _file;
+  late final DateTime _start;
   final _steps = <WorkStep>[];
+
+  /// The start of the work, in microseconds, then the second of each step.
+  final _times = <int>[];
+
+  int _time(int index, int Function() now) {
+    if (index == _times.length) {
+      _times.add(now());
+      _file?.writeAsStringSync('${_times.last}\n', mode: FileMode.append);
+    }
+    return _times[index];
+  }
 
   /// Which Claude does the work, and how hard it thinks.
   String by = '';
@@ -23,7 +46,9 @@ class WorkLog {
   void put(StepKind kind, String line, {String text = '', bool grows = false}) {
     // Ten photos read one by one are one step to the user.
     if (!grows && text.isEmpty && line == this.line) return;
-    final at = grows ? _steps.removeLast().at : _seconds;
+    final at = grows
+        ? _steps.removeLast().at
+        : _time(_steps.length + 1, () => _seconds);
     _steps.add(WorkStep(kind, line, text: text, at: at));
   }
 

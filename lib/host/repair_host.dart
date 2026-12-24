@@ -8,6 +8,7 @@ import '../core/reply.dart';
 import '../core/work.dart';
 import '../rules/plain_rules.dart';
 import 'claude_cli.dart';
+import 'lasting_run.dart';
 import 'media_prep.dart';
 import 'repair_store.dart';
 import 'work_log.dart';
@@ -16,6 +17,7 @@ typedef AskClaude = Future<String> Function(
   String prompt, {
   required Directory folder,
   required WorkLog log,
+  required LastingRun run,
 });
 
 /// Takes what the user did, and gives Claude its turn when it is due.
@@ -44,7 +46,7 @@ class RepairHost {
   /// What was done in the turn that runs on repair [id]; null when none does.
   WorkLog? work(String id) => _work[id];
 
-  /// Picks up the turns that a stop of this program cut off.
+  /// Goes on with the turns that ran when this program stopped.
   void resume() {
     for (final r in store.all()) {
       _startTurn(r);
@@ -56,6 +58,9 @@ class RepairHost {
     final before = store.read(op.repairId);
     final after = op.apply(before);
     if (after == null) {
+      for (var round = 0; round <= fixRounds; round++) {
+        _run(op.repairId, round).kill();
+      }
       store.delete(op.repairId);
     } else if (!identical(after, before)) {
       store.write(after);
@@ -79,12 +84,22 @@ class RepairHost {
     });
   }
 
+  LastingRun _run(String id, int round) =>
+      LastingRun('${store.turn(id).path}/$round');
+
   /// Runs turns until Claude has answered the newest message.
   Future<void> _turns(String id) async {
-    final log = _work[id] = WorkLog(now);
     while (true) {
-      final repair = store.read(id);
-      if (repair == null || repair.status != Status.thinking) return;
+      var repair = store.turnStart(id);
+      if (repair == null) {
+        repair = store.read(id);
+        if (repair == null || repair.status != Status.thinking) return;
+        store.beginTurn(repair);
+      }
+      final log = _work[id] = WorkLog(
+        now,
+        File('${store.turn(id).path}/times'),
+      );
       Repair Function(Repair) change;
       try {
         final reply = await _turn(repair, log);
@@ -99,6 +114,7 @@ class RepairHost {
       // The user may have ticked, written or deleted while Claude worked.
       final latest = store.read(id);
       if (latest == null) return;
+      store.endTurn(id);
       final after = change(latest);
       final newer = latest.userMessages > repair.userMessages;
       store.write(
@@ -112,6 +128,8 @@ class RepairHost {
     }
   }
 
+  /// One turn. A host that goes on with it comes by the same rounds, and finds
+  /// their runs done or still going.
   Future<Reply> _turn(Repair repair, WorkLog log) async {
     final folder = store.folder(repair.id);
     void doing(String what) => log.put(StepKind.stage, what);
@@ -131,7 +149,12 @@ class RepairHost {
       today: now(),
     );
     for (var round = 0; ; round++) {
-      final text = await ask(prompt, folder: folder, log: log);
+      final text = await ask(
+        prompt,
+        folder: folder,
+        log: log,
+        run: _run(repair.id, round),
+      );
       final judged = judge(text, rules);
       final reply = judged.reply;
       if (judged.isGood) return reply!;

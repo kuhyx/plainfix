@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plainfix/app/controller.dart';
@@ -7,6 +9,8 @@ import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';
 import 'package:plainfix/core/work.dart';
 import 'package:plainfix/host/work_log.dart';
+import 'package:plainfix/rules/plain_rules.dart';
+import 'package:plainfix/rules/plain_words.dart';
 
 import '../guides.dart';
 import '../repairs.dart';
@@ -126,11 +130,64 @@ void main() {
     await app.act(create(media: media));
     await settle();
     expect(stages, [
-      'Sends file 1 of 2 to your PC (1.7 MB). Keep this app open',
-      'Sends file 2 of 2 to your PC (0.0 MB). Keep this app open',
+      'Sends file 1 of 2 to your PC (1.7 MB)',
+      'Sends file 2 of 2 to your PC (0.0 MB)',
       'Waits to go to your PC',
     ]);
     expect(pc.calls.where((c) => c.contains('work')), isEmpty);
+  });
+
+  test('stays awake while something waits, but not for ever', () {
+    fakeAsync((time) {
+      final pc = FakePc();
+      final asked = <bool>[];
+      final app = AppController(
+        store: MemoryStore(),
+        rules: PlainRules(plainWords),
+        client: pc.client,
+        stayAwake: ({required on}) async => asked.add(on),
+      );
+      // The phone may be awake already: an update starts the app like that.
+      unawaited(app.load());
+      time.flushMicrotasks();
+      expect(asked, [false]);
+      unawaited(app.connect(FakePc.address));
+      time.flushMicrotasks();
+      expect(asked, isNot(contains(true)));
+
+      pc.down = true;
+      unawaited(app.act(create()));
+      time.flushMicrotasks();
+      expect(asked.last, isTrue);
+      time.elapse(const Duration(minutes: 20));
+      expect(asked.last, isFalse);
+
+      // The PC is back: a file on its way must not wait for the user.
+      pc.down = false;
+      asked.clear();
+      unawaited(
+        app.act(
+          SendMessage(
+            repairId: 'repair-1',
+            at: t0,
+            messageId: 'm-2',
+            text: 'More',
+            media: const [Media('abcd.jpg', MediaKind.photo)],
+          ),
+        ),
+      );
+      time.elapse(const Duration(seconds: 20));
+      expect(asked, contains(true));
+      expect(asked.last, isFalse);
+
+      pc.down = true;
+      unawaited(app.act(create(id: 'repair-2')));
+      time.flushMicrotasks();
+      expect(asked.last, isTrue);
+      unawaited(app.disconnect());
+      expect(asked.last, isFalse);
+      app.dispose();
+    });
   });
 
   test('sends only the files the PC lacks', () async {

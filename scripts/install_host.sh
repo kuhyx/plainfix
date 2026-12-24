@@ -1,7 +1,7 @@
 #!/bin/bash
 # Keeps the host running on this PC: builds it from this checkout and starts it
 # as the user service plainfix-host. Run it again after a change to the host.
-# The pair code and the repairs stay as they are.
+# The pair code and the repairs stay as they are, and Claude's work goes on.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

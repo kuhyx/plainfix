@@ -42,6 +42,19 @@ String pairCode(Directory data) {
 bool phoneCanReach(String name) =>
     !RegExp('^(docker|br-|veth|virbr|podman)').hasMatch(name);
 
+/// Lets nobody new in, and gives a call that still sends a file [patience] to
+/// end. Claude's runs go on by themselves; the next host finds them.
+Future<void> closeHost(
+  HttpServer server, {
+  Duration patience = const Duration(seconds: 90),
+}) async {
+  await server.close();
+  final waited = Stopwatch()..start();
+  while (server.connectionsInfo().active > 0 && waited.elapsed < patience) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
 /// Starts the host; null when [arguments] only ask for help or are wrong.
 Future<HttpServer?> runHost(
   List<String> arguments, {

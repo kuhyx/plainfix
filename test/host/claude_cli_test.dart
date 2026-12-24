@@ -4,13 +4,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plainfix/core/work.dart';
 import 'package:plainfix/host/claude_cli.dart';
+import 'package:plainfix/host/lasting_run.dart';
 import 'package:plainfix/host/work_log.dart';
 
 /// Runs a small shell script in place of `claude`.
 void main() {
   late Directory folder;
+  late int asked;
 
-  setUp(() => folder = Directory.systemTemp.createTempSync('plainfix-cli'));
+  setUp(() {
+    folder = Directory.systemTemp.createTempSync('plainfix-cli');
+    asked = 0;
+  });
   tearDown(() => folder.deleteSync(recursive: true));
 
   ClaudeCli cli(String script, {Duration? timeout}) {
@@ -24,6 +29,14 @@ void main() {
       environment: {'PATH': Platform.environment['PATH']!},
     );
   }
+
+  Future<String> ask(ClaudeCli cli, {String prompt = 'x', WorkLog? log}) =>
+      cli.ask(
+        prompt,
+        folder: folder,
+        log: log ?? WorkLog(),
+        run: LastingRun('${folder.path}/${asked++}'),
+      );
 
   String line(Map<String, Object?> event) => "echo '${jsonEncode(event)}'";
   Matcher fails(String why) => throwsA(
@@ -66,48 +79,52 @@ void main() {
         ],
       },
     };
-    final answer = await cli(
-      [
-        'read -r asked',
-        'echo a stray line',
-        'echo 5',
-        line({
-          'type': 'system',
-          'subtype': 'init',
-          'apiKeySource': 'none',
-          'model': 'claude-opus-5-6',
-        }),
-        line({
-          'type': 'rate_limit_event',
-          'rate_limit_info': {'status': 'allowed'},
-        }),
-        starts('thinking'),
-        delta({
-          'type': 'thinking_delta',
-          'thinking': '',
-          'estimated_tokens': 400,
-        }),
-        delta({'type': 'thinking_delta', 'thinking': 'The fan '}),
-        delta({'type': 'thinking_delta', 'thinking': 'rubs.'}),
-        delta({'type': 'signature_delta', 'signature': 's'}),
-        starts('text'),
-        delta({'type': 'text_delta', 'text': ' '}),
-        delta({'type': 'text_delta', 'text': 'I look '}),
-        delta({'type': 'text_delta', 'text': 'it up.'}),
-        line(uses('Read', {'file_path': 'a'})),
-        line(uses('Read', {'file_path': 'b'})),
-        line(uses('WebSearch', {'query': 'fan noise'})),
-        line(uses('WebFetch', {'url': 'https://ifixit.com/x'})),
-        line(uses('WebFetch', {})),
-        line(uses('Other', {})),
-        starts('thinking'),
-        delta({'type': 'thinking_delta', 'thinking': 'Done.'}),
-        starts('text'),
-        delta({'type': 'text_delta', 'text': '{"kind":'}),
-        delta({'type': 'text_delta', 'text': '"talk"'}),
-        r'''printf '{"type":"result","result":"%s in %s"}\n' "$asked" "$(basename "$PWD")"''',
-      ].join('\n'),
-    ).ask('Hello', folder: folder, log: log);
+    final answer = await ask(
+      cli(
+        [
+          'read -r asked',
+          'echo a stray line',
+          'echo 5',
+          line({
+            'type': 'system',
+            'subtype': 'init',
+            'apiKeySource': 'none',
+            'model': 'claude-opus-5-6',
+          }),
+          line({
+            'type': 'rate_limit_event',
+            'rate_limit_info': {'status': 'allowed'},
+          }),
+          starts('thinking'),
+          delta({
+            'type': 'thinking_delta',
+            'thinking': '',
+            'estimated_tokens': 400,
+          }),
+          delta({'type': 'thinking_delta', 'thinking': 'The fan '}),
+          delta({'type': 'thinking_delta', 'thinking': 'rubs.'}),
+          delta({'type': 'signature_delta', 'signature': 's'}),
+          starts('text'),
+          delta({'type': 'text_delta', 'text': ' '}),
+          delta({'type': 'text_delta', 'text': 'I look '}),
+          delta({'type': 'text_delta', 'text': 'it up.'}),
+          line(uses('Read', {'file_path': 'a'})),
+          line(uses('Read', {'file_path': 'b'})),
+          line(uses('WebSearch', {'query': 'fan noise'})),
+          line(uses('WebFetch', {'url': 'https://ifixit.com/x'})),
+          line(uses('WebFetch', {})),
+          line(uses('Other', {})),
+          starts('thinking'),
+          delta({'type': 'thinking_delta', 'thinking': 'Done.'}),
+          starts('text'),
+          delta({'type': 'text_delta', 'text': '{"kind":'}),
+          delta({'type': 'text_delta', 'text': '"talk"'}),
+          r'''printf '{"type":"result","result":"%s in %s"}\n' "$asked" "$(basename "$PWD")"''',
+        ].join('\n'),
+      ),
+      prompt: 'Hello',
+      log: log,
+    );
     expect(answer, 'Hello in ${folder.uri.pathSegments.reversed.elementAt(1)}');
     expect(log.by, 'Claude Opus 5.6, high effort');
     expect(log.steps.map((s) => (s.kind, s.line, s.text)), [
@@ -127,16 +144,12 @@ void main() {
       '${line({'type': 'system', 'subtype': 'init', 'apiKeySource': 'env'})}\n'
       'exec sleep 20',
     );
-    expect(
-      fake.ask('x', folder: folder, log: WorkLog()),
-      fails('would bill an API key (env)'),
-    );
+    expect(ask(fake), fails('would bill an API key (env)'));
   });
 
   test('stops when the plan is used up', () async {
     Future<String> limit(Map<String, Object?> info) =>
-        cli(line({'type': 'rate_limit_event', 'rate_limit_info': info}))
-            .ask('x', folder: folder, log: WorkLog());
+        ask(cli(line({'type': 'rate_limit_event', 'rate_limit_info': info})));
     await expectLater(
       limit({'isUsingOverage': true}),
       fails('would bill extra'),
@@ -153,34 +166,42 @@ void main() {
 
   test('says how a turn broke', () async {
     await expectLater(
-      cli(line({'type': 'result', 'is_error': true, 'result': 'z' * 400}))
-          .ask('x', folder: folder, log: WorkLog()),
+      ask(cli(line({'type': 'result', 'is_error': true, 'result': 'z' * 400}))),
       fails('Claude could not finish: ${'z' * 300}…'),
     );
     await expectLater(
-      cli(line({'type': 'result', 'subtype': 'error_max_turns'}))
-          .ask('x', folder: folder, log: WorkLog()),
+      ask(cli(line({'type': 'result', 'subtype': 'error_max_turns'}))),
       fails('error_max_turns'),
     );
     await expectLater(
-      cli('echo sad >&2; exit 3').ask('x', folder: folder, log: WorkLog()),
+      ask(cli('echo sad >&2; exit 3')),
       fails('Claude ended with code 3 and no answer. sad'),
     );
   });
 
   test('a turn that hangs is cut off', () {
     final fake = cli('exec sleep 20', timeout: const Duration(seconds: 1));
-    expect(
-      fake.ask('x', folder: folder, log: WorkLog()),
-      fails('took more than 0 minutes'),
+    expect(ask(fake), fails('took more than 0 minutes'));
+  });
+
+  test('a run that something else ends is told in plain words', () async {
+    final done = expectLater(
+      ask(cli('exec sleep 20')),
+      fails('cut off before it had an answer'),
     );
+    final run = LastingRun('${folder.path}/0');
+    while (!run.isAlive) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    run.kill();
+    await done;
   });
 
   test('a missing program is told in plain words', () {
     final none = ClaudeCli(systemPrompt: '', executable: '/no/such/claude');
     expect(
-      none.ask('x', folder: folder, log: WorkLog()),
-      fails('did not start'),
+      ask(none),
+      fails('did not start (No such file or directory). Install'),
     );
   });
 

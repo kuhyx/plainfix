@@ -18,6 +18,11 @@ import 'local_store.dart';
 /// A file the user picked, not stored yet.
 typedef Picked = ({String name, Uint8List bytes});
 
+/// Asks the phone to keep the app going behind other apps, or no longer.
+typedef StayAwake = Future<void> Function({required bool on});
+
+Future<void> _alwaysAwake({required bool on}) async {}
+
 /// All the app knows. What the user does counts at once on this device and
 /// waits in an outbox for the PC.
 class AppController extends ChangeNotifier {
@@ -25,6 +30,7 @@ class AppController extends ChangeNotifier {
     required this.store,
     required this.rules,
     http.Client? client,
+    this.stayAwake = _alwaysAwake,
     this.now = DateTime.now,
     Random? random,
   }) : _http = client ?? http.Client(),
@@ -33,6 +39,7 @@ class AppController extends ChangeNotifier {
   final LocalStore store;
   final PlainRules rules;
   final DateTime Function() now;
+  final StayAwake stayAwake;
   final http.Client _http;
   final Random _random;
 
@@ -50,6 +57,9 @@ class AppController extends ChangeNotifier {
   HostAddress? _host;
   String _trouble = '';
   Timer? _timer;
+
+  /// How many syncs in a row did not reach the PC.
+  int _misses = 0;
   bool _syncing = false;
   bool _closed = false;
 
@@ -120,6 +130,7 @@ class AppController extends ChangeNotifier {
       _host = j.objects('host', HostAddress.fromJson).firstOrNull;
     }
     notifyListeners();
+    _keepAwake(); // After an update the phone is awake before it is asked to.
     unawaited(sync());
   }
 
@@ -252,9 +263,16 @@ class AppController extends ChangeNotifier {
     _host = null;
     _trouble = '';
     _timer?.cancel();
+    _keepAwake();
     notifyListeners();
     await _save();
   }
+
+  /// While something waits for the PC the app must not sleep, or it would wait
+  /// until the user comes back. A PC that is off gets some minutes.
+  void _keepAwake() => unawaited(
+    stayAwake(on: _host != null && _outbox.isNotEmpty && _misses < 30),
+  );
 
   /// Sends what waits in the outbox, then takes in what the PC has.
   Future<void> sync() async {
@@ -262,6 +280,7 @@ class AppController extends ChangeNotifier {
     if (address == null || _syncing || _closed) return;
     _syncing = true;
     _timer?.cancel();
+    _keepAwake();
     final client = HostClient(address, _http);
     var refused = '';
     try {
@@ -279,14 +298,18 @@ class AppController extends ChangeNotifier {
       final state = await client.state();
       if (_host == address) _merge(state);
       _trouble = refused;
+      _misses = 0;
       await _save();
     } on HostTrouble catch (e) {
       _trouble = e.message;
+      _misses++;
     } finally {
       _sending = null;
       _syncing = false;
     }
-    if (_closed || _host == null) return;
+    if (_closed) return;
+    _keepAwake();
+    if (_host == null) return;
     notifyListeners();
     final busy = _repairs.values.any(
       (r) => r.status == Status.thinking && !_localOnly.contains(r.id),
@@ -305,6 +328,8 @@ class AppController extends ChangeNotifier {
   Future<void> _sendMedia(HostClient client, RepairOp op) async {
     if (op.media.isEmpty) return;
     final there = await client.mediaThere(op.repairId);
+    _misses = 0; // It answers, so the rest is worth staying awake for.
+    _keepAwake();
     for (final (i, m) in op.media.indexed) {
       final bytes = there.contains(m.id) ? null : await store.readMedia(m.id);
       if (bytes == null) continue;
@@ -312,8 +337,7 @@ class AppController extends ChangeNotifier {
         repairId: op.repairId,
         line:
             'Sends file ${i + 1} of ${op.media.length} to your PC '
-            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB). '
-            'Keep this app open',
+            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB)',
       );
       notifyListeners();
       await client.putMedia(op.repairId, m.id, bytes);

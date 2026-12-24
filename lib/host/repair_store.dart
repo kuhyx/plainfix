@@ -27,11 +27,25 @@ class RepairStore {
 
   File _file(String id) => File('${folder(id).path}/repair.json');
 
-  Repair? read(String id) {
-    final file = _file(id);
-    if (!file.existsSync()) return null;
-    return Repair.fromJson((jsonDecode(file.readAsStringSync()) as Map).cast());
+  Repair? read(String id) => _parse(_file(id));
+
+  Repair? _parse(File file) => file.existsSync()
+      ? Repair.fromJson((jsonDecode(file.readAsStringSync()) as Map).cast())
+      : null;
+
+  /// What the next host needs to go on with a turn when this one stops.
+  Directory turn(String id) => Directory('${folder(id).path}/turn');
+
+  /// The repair as it was when the turn that has not ended yet began.
+  Repair? turnStart(String id) => _parse(File('${turn(id).path}/repair.json'));
+
+  void beginTurn(Repair repair) {
+    endTurn(repair.id);
+    turn(repair.id).createSync(recursive: true);
+    _swap(File('${turn(repair.id).path}/repair.json'), repair);
   }
+
+  void endTurn(String id) => _drop(turn(id));
 
   /// All repairs, newest first.
   List<Repair> all() => [
@@ -40,16 +54,19 @@ class RepairStore {
         ?read(d.uri.pathSegments.lastWhere((s) => s.isNotEmpty)),
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
-  /// Swaps the file in one move, so a crash never leaves half of it.
   void write(Repair repair) {
     folder(repair.id).createSync(recursive: true);
-    File('${_file(repair.id).path}.new')
-      ..writeAsStringSync(jsonEncode(repair.toJson()), flush: true)
-      ..renameSync(_file(repair.id).path);
+    _swap(_file(repair.id), repair);
   }
 
-  void delete(String id) {
-    final dir = folder(id);
+  /// Swaps the file in one move, so a crash never leaves half of it.
+  void _swap(File file, Repair repair) => File('${file.path}.new')
+    ..writeAsStringSync(jsonEncode(repair.toJson()), flush: true)
+    ..renameSync(file.path);
+
+  void delete(String id) => _drop(folder(id));
+
+  void _drop(Directory dir) {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   }
 }

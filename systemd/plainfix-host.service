@@ -7,6 +7,10 @@ Documentation=https://github.com/kuhyx/plainfix
 ExecStart=%h/.local/share/plainfix/host/bin/plainfix_host
 # "claude" is often in ~/.local/bin, where systemd does not look.
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+# A stop or an update ends only the host: Claude's runs go on, and the next host
+# reads on from them. A file that is on its way gets 90 s to arrive.
+KillMode=process
+TimeoutStopSec=120
 Restart=always
 RestartSec=5
 

@@ -66,7 +66,7 @@ void main() {
     final gate = Completer<void>();
     final server = (await start(
       ['--port', '0', '--data', data.path],
-      ask: (prompt, {required folder, required log}) async {
+      ask: (prompt, {required folder, required log, required run}) async {
         log.put(StepKind.think, 'Thinks', text: 'It is gas.');
         await gate.future;
         return '{"kind":"stop","message":"Call a pro."}';
@@ -152,7 +152,7 @@ void main() {
     final server = await HostServer(
       RepairHost(
         store: store,
-        ask: (_, {required folder, required log}) async => '',
+        ask: (_, {required folder, required log, required run}) async => '',
         prep: const MediaPrep(),
         rules: const PlainRules({}),
       ),
@@ -170,6 +170,39 @@ void main() {
     // A folder in the file's place breaks the disk write.
     Directory(store.mediaFile('repair-1', 'abcd.jpg').path).createSync();
     expect((await send(server, 'PUT', path, body: 'x')).$1, 500);
+  });
+
+  test('a host that stops lets a file on its way arrive', () async {
+    final server = (await start(['--port', '0', '--data', data.path]))!;
+    final request = await HttpClient().open(
+      'PUT',
+      '127.0.0.1',
+      server.port,
+      '/api/media/repair-1/abcd.jpg',
+    );
+    request.headers.set('authorization', 'Bearer ${pairCode(data)}');
+    request.write('h');
+    await request.flush();
+    while (server.connectionsInfo().active == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final port = server.port;
+    // One that takes too long does not hold the stop up.
+    await closeHost(server, patience: Duration.zero);
+    expect(server.connectionsInfo().active, 1);
+
+    final closed = closeHost(server);
+    await expectLater(
+      Socket.connect('127.0.0.1', port),
+      throwsA(isA<SocketException>()),
+    );
+    request.write('i');
+    expect((await request.close()).statusCode, 200);
+    await closed;
+    expect(
+      File('${data.path}/repairs/repair-1/media/abcd.jpg').readAsStringSync(),
+      'hi',
+    );
   });
 
   test('--lan lists the addresses a phone can use', () async {

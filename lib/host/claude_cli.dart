@@ -4,15 +4,8 @@ import 'dart:io';
 
 import '../core/json_read.dart';
 import '../core/work.dart';
+import 'lasting_run.dart';
 import 'work_log.dart';
-
-typedef StartProcess = Future<Process> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-  Map<String, String>? environment,
-  bool includeParentEnvironment,
-});
 
 /// A turn that gave no reply, in words the user can act on.
 class ClaudeFailure implements Exception {
@@ -34,7 +27,6 @@ class ClaudeCli {
     this.effort = defaultEffort,
     this.timeout = const Duration(minutes: 40),
     Map<String, String>? environment,
-    this.start = Process.start,
   }) : environment = planEnvironment(environment ?? Platform.environment);
 
   static const defaultModel = 'claude-opus-5-6';
@@ -46,7 +38,6 @@ class ClaudeCli {
   final String effort;
   final Duration timeout;
   final Map<String, String> environment;
-  final StartProcess start;
 
   /// [all] without what would bill an API key, send the turn elsewhere, or tie
   /// it to a Claude session this program was started from.
@@ -91,58 +82,52 @@ class ClaudeCli {
   ];
 
   /// Claude's answer to [prompt], reading files under [folder]. What it does
-  /// and thinks on the way goes to [log].
+  /// and thinks on the way goes to [log]. When a host that has stopped since
+  /// has started [run], this goes on with it.
   Future<String> ask(
     String prompt, {
     required Directory folder,
     required WorkLog log,
+    required LastingRun run,
   }) async {
-    final Process process;
-    try {
-      process = await start(
-        executable,
-        arguments,
-        workingDirectory: folder.path,
-        environment: environment,
-        includeParentEnvironment: false,
-      );
-    } on ProcessException catch (e) {
-      throw ClaudeFailure(
-        'The "$executable" program did not start (${e.message}). Install '
-        'Claude Code on this PC and sign in with your plan.',
-      );
-    }
+    await run.start(
+      executable,
+      arguments,
+      input: prompt,
+      folder: folder,
+      environment: environment,
+    );
     final turn = _Turn(log, effort);
     final timer = Timer(timeout, () {
       turn.failure ??= 'Claude took more than ${timeout.inMinutes} minutes.';
-      process.kill(ProcessSignal.sigkill);
+      run.kill();
     });
     try {
-      final errors = process.stderr.transform(utf8.decoder).join();
-      process.stdin.write(prompt);
-      // A program that ends before it reads its input breaks the pipe; its
-      // exit code tells the story.
-      await process.stdin.close().catchError((Object _) {});
-      await for (final line
-          in process.stdout
-              .transform(utf8.decoder)
-              .transform(const LineSplitter())) {
+      await for (final line in run.lines) {
         turn.read(line);
-        if (turn.failure != null) process.kill(ProcessSignal.sigkill);
+        if (turn.failure != null) run.kill();
       }
-      final code = await process.exitCode;
-      final said = (await errors).trim();
-      if (turn.failure != null) throw ClaudeFailure(turn.failure!);
-      final answer = turn.answer;
-      if (answer != null) return answer;
-      throw ClaudeFailure(
-        'Claude ended with code $code and no answer. '
-                '${said.isEmpty ? '' : _cut(said, 300)}'
-            .trim(),
-      );
     } finally {
       timer.cancel();
     }
+    if (turn.failure != null) throw ClaudeFailure(turn.failure!);
+    final answer = turn.answer;
+    if (answer != null) return answer;
+    final code = run.code;
+    final said = _cut(run.errors, 300);
+    // What the shell answers when it cannot start a program.
+    if (code == 126 || code == 127) {
+      throw ClaudeFailure(
+        'The "$executable" program did not start '
+        '(${said.split(': ').last}). Install Claude Code on this PC and sign '
+        'in with your plan.',
+      );
+    }
+    throw ClaudeFailure(
+      code == null
+          ? 'Claude was cut off before it had an answer.'
+          : 'Claude ended with code $code and no answer. $said'.trim(),
+    );
   }
 }
 
