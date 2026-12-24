@@ -14,6 +14,11 @@ class MediaField extends StatelessWidget {
     super.key,
   });
 
+  /// The PC makes photos this small for Claude anyway; sent whole, each one
+  /// takes minutes on a slow link.
+  static const _side = 2000.0;
+  static const _quality = 85;
+
   final AppController app;
   final List<Media> media;
   final ValueChanged<List<Media>> onChanged;
@@ -56,7 +61,14 @@ class MediaField extends StatelessWidget {
           button(
             Icons.photo_camera_outlined,
             'Photo',
-            (p) async => [?await p.pickImage(source: ImageSource.camera)],
+            (p) async => [
+              ?await p.pickImage(
+                source: ImageSource.camera,
+                maxWidth: _side,
+                maxHeight: _side,
+                imageQuality: _quality,
+              ),
+            ],
           ),
           button(
             Icons.videocam_outlined,
@@ -64,7 +76,15 @@ class MediaField extends StatelessWidget {
             (p) async => [?await p.pickVideo(source: ImageSource.camera)],
           ),
         ],
-        button(Icons.attach_file, 'Files', (p) => p.pickMultipleMedia()),
+        button(
+          Icons.attach_file,
+          'Files',
+          (p) => p.pickMultipleMedia(
+            maxWidth: _side,
+            maxHeight: _side,
+            imageQuality: _quality,
+          ),
+        ),
         for (final (i, m) in media.indexed)
           InputChip(
             avatar: Icon(mediaIcon(m.kind)),

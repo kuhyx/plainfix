@@ -84,7 +84,15 @@ void main() {
 
     const file = '/api/media/repair-1/abcd.jpg';
     expect((await send(server, 'GET', file)).$1, 404);
+    expect(await send(server, 'GET', '/api/media/repair-1'), (200, '[]'));
     expect((await send(server, 'PUT', file, body: [104, 105])).$1, 200);
+    // One that is still on its way does not count.
+    File('${data.path}/repairs/repair-1/media/abce.jpg.part')
+        .writeAsStringSync('h');
+    expect(await send(server, 'GET', '/api/media/repair-1'), (
+      200,
+      '["abcd.jpg"]',
+    ));
     expect(await send(server, 'GET', file), (200, 'hi'));
 
     final (status, body) = await send(server, 'POST', '/api/ops', body: op);

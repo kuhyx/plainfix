@@ -74,6 +74,8 @@ class HostServer {
       case ('PUT', ['api', 'media', final id, final mediaId])
           when isSafeId(id) && isSafeMediaId(mediaId):
         await _save(request, store.mediaFile(id, mediaId));
+      case ('GET', ['api', 'media', final id]) when isSafeId(id):
+        _json(request, store.mediaIds(id));
       case ('GET', ['api', 'media', final id, final mediaId])
           when isSafeId(id) && isSafeMediaId(mediaId):
         final file = store.mediaFile(id, mediaId);

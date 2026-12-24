@@ -92,6 +92,8 @@ class FakePc {
         return _json(
           work[id]?.since(asked['run'] ?? '', int.parse(asked['from']!)),
         );
+      case ('GET', ['media', _]):
+        return _json(files.keys.toList());
       case ('PUT', ['media', _, final id]):
         await onFile?.call();
         files[id] = request.bodyBytes;

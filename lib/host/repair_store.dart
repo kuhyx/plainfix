@@ -15,6 +15,16 @@ class RepairStore {
   File mediaFile(String id, String mediaId) =>
       File('${folder(id).path}/media/$mediaId');
 
+  /// The user's files of repair [id] that are here, whole.
+  List<String> mediaIds(String id) {
+    final dir = Directory('${folder(id).path}/media');
+    return [
+      if (dir.existsSync())
+        for (final f in dir.listSync().whereType<File>())
+          if (isSafeMediaId(f.uri.pathSegments.last)) f.uri.pathSegments.last,
+    ];
+  }
+
   File _file(String id) => File('${folder(id).path}/repair.json');
 
   Repair? read(String id) {

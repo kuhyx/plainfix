@@ -68,6 +68,7 @@ void main() {
     await app.act(create(media: media));
     await settle();
     expect(pc.calls, [
+      'GET media/repair-1',
       'PUT media/repair-1/${media.single.id}',
       'POST ops',
       'GET repairs',
@@ -125,11 +126,28 @@ void main() {
     await app.act(create(media: media));
     await settle();
     expect(stages, [
-      'Sends file 1 of 2 to your PC (1.7 MB)',
-      'Sends file 2 of 2 to your PC (0.0 MB)',
+      'Sends file 1 of 2 to your PC (1.7 MB). Keep this app open',
+      'Sends file 2 of 2 to your PC (0.0 MB). Keep this app open',
       'Waits to go to your PC',
     ]);
     expect(pc.calls.where((c) => c.contains('work')), isEmpty);
+  });
+
+  test('sends only the files the PC lacks', () async {
+    final pc = FakePc();
+    final app = await linked(pc);
+    final media = await app.keep([
+      (name: 'a.jpg', bytes: bytes),
+      (name: 'b.jpg', bytes: bytes),
+    ]);
+    // The PC took it, but its "done" never came back.
+    pc.files[media.first.id] = bytes;
+    await app.act(create(media: media));
+    await settle();
+    expect(pc.calls.where((c) => c.startsWith('PUT')), [
+      'PUT media/repair-1/${media.last.id}',
+    ]);
+    expect(pc.repairs.keys, ['repair-1']);
   });
 
   test('takes in Claude\'s work bit by bit, then the reply', () async {

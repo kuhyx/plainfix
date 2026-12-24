@@ -147,6 +147,18 @@ class HostClient {
   Future<void> sendOp(RepairOp op) =>
       _send('POST', ['ops'], body: jsonEncode(op.toJson()));
 
+  /// Which files of repair [id] the PC has already.
+  Future<Set<String>> mediaThere(String id) async {
+    final response = await _send('GET', ['media', id]);
+    if (response.statusCode != 200) return const {};
+    try {
+      final ids = jsonDecode(response.body);
+      return ids is List ? ids.whereType<String>().toSet() : const {};
+    } on FormatException {
+      return const {};
+    }
+  }
+
   /// Large videos on a slow network take a while.
   Future<void> putMedia(String repairId, String id, Uint8List bytes) => _send(
     'PUT',

@@ -42,7 +42,6 @@ class AppController extends ChangeNotifier {
   /// Repairs that live on this device only and never go to the PC.
   final _localOnly = <String>{};
   final _readDangers = <String>{};
-  final _sentMedia = <String>{};
   var _progress = <String, String>{};
   final _work = <String, Work>{};
 
@@ -245,7 +244,6 @@ class AppController extends ChangeNotifier {
   Future<void> connect(HostAddress address) async {
     await HostClient(address, _http).state();
     _host = address;
-    _sentMedia.clear();
     await _save();
     await sync();
   }
@@ -302,21 +300,23 @@ class AppController extends ChangeNotifier {
     _timer = Timer(Duration(seconds: wait), sync);
   }
 
+  /// Sends the files the PC lacks. It is asked each time: a file can be there
+  /// though its "done" got lost, or though this app was started anew since.
   Future<void> _sendMedia(HostClient client, RepairOp op) async {
+    if (op.media.isEmpty) return;
+    final there = await client.mediaThere(op.repairId);
     for (final (i, m) in op.media.indexed) {
-      final bytes = _sentMedia.contains(m.id)
-          ? null
-          : await store.readMedia(m.id);
+      final bytes = there.contains(m.id) ? null : await store.readMedia(m.id);
       if (bytes == null) continue;
       _sending = (
         repairId: op.repairId,
         line:
             'Sends file ${i + 1} of ${op.media.length} to your PC '
-            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB)',
+            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB). '
+            'Keep this app open',
       );
       notifyListeners();
       await client.putMedia(op.repairId, m.id, bytes);
-      _sentMedia.add(m.id);
     }
     _sending = null;
   }

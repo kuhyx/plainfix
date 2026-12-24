@@ -61,6 +61,13 @@ void main() {
     }
   });
 
+  test('an odd list of files is as good as none', () async {
+    for (final (status, body) in [(404, ''), (200, 'x'), (200, '{}')]) {
+      expect(await answering(status, body).mediaThere('repair-1'), isEmpty);
+    }
+    expect(await answering(200, '["a.jpg"]').mediaThere('repair-1'), {'a.jpg'});
+  });
+
   test('a file the PC does not have is null', () async {
     expect(await answering(404, '').media('repair-1', 'abcd.jpg'), isNull);
     expect(await answering(200, 'x').media('repair-1', 'abcd.jpg'), [120]);
