@@ -21,36 +21,16 @@ class Notice extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.statusColors;
-    final ink = bad ? colors.onStatus : null;
-    return Material(
-      color: bad
-          ? colors.danger
-          : Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Column(
-        children: [
-          if (busy) const LinearProgressIndicator(),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(text, style: TextStyle(color: ink)),
-                ),
-                if (onAction != null)
-                  TextButton(
-                    onPressed: onAction,
-                    child: Text(action, style: TextStyle(color: ink)),
-                  ),
-              ],
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (busy) const LinearProgressIndicator(),
+      AppBanner(
+        text,
+        tone: bad ? AppPillTone.danger : AppPillTone.neutral,
+        action: onAction == null
+            ? null
+            : TextButton(onPressed: onAction, child: Text(action)),
       ),
-    );
-  }
+    ],
+  );
 }

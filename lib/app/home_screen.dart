@@ -75,7 +75,8 @@ class HomeScreen extends StatelessWidget {
             if (canLink)
               IconButton(
                 onPressed: () => _settings(context),
-                icon: const Icon(Icons.computer, semanticLabel: 'Your PC'),
+                tooltip: 'Your PC',
+                icon: const Icon(Icons.computer),
               ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),

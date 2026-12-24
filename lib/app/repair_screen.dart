@@ -78,7 +78,8 @@ class RepairScreen extends StatelessWidget {
           actions: [
             IconButton(
               onPressed: () => _delete(context),
-              icon: const Icon(Icons.delete_outline, semanticLabel: 'Delete'),
+              tooltip: 'Delete',
+              icon: const Icon(Icons.delete_outline),
             ),
           ],
           bottom: guide == null

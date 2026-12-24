@@ -223,11 +223,12 @@ class WarningBox extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: context.statusColors.warning,
-    child: ListTile(
-      leading: Icon(Icons.warning_amber, color: context.statusColors.onStatus),
-      title: Text(text, style: TextStyle(color: context.statusColors.onStatus)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.xs),
+    child: AppBanner(
+      text,
+      tone: AppPillTone.warning,
+      icon: Icons.warning_amber,
     ),
   );
 }

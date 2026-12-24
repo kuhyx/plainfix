@@ -58,48 +58,44 @@ class _PartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final price = part.price;
     final link = part.link;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.xs,
-          children: [
-            PlainText(
-              part.what,
-              glossary: glossary,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            PlainText(part.why, glossary: glossary),
-            SelectableText(part.exactName),
+    return AppCard(
+      margin: const EdgeInsets.all(AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.xs,
+        children: [
+          PlainText(
+            part.what,
+            glossary: glossary,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          PlainText(part.why, glossary: glossary),
+          SelectableText(part.exactName),
+          Text(
+            price == null
+                ? 'No price found'
+                : [
+                    '${price.toStringAsFixed(2)} ${part.currency}',
+                    if (part.shop.isNotEmpty) part.shop,
+                    if (part.checkedOn.isNotEmpty) part.checkedOn,
+                  ].join(' · '),
+          ),
+          if (price != null && !part.seen)
             Text(
-              price == null
-                  ? 'No price found'
-                  : [
-                      '${price.toStringAsFixed(2)} ${part.currency}',
-                      if (part.shop.isNotEmpty) part.shop,
-                      if (part.checkedOn.isNotEmpty) part.checkedOn,
-                    ].join(' · '),
+              'Price not checked in the shop',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            if (price != null && !part.seen)
-              Text(
-                'Price not checked in the shop',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            if (part.optional) const Text('You can do without it.'),
-            OutlinedButton.icon(
-              onPressed: () => launchUrl(
-                link ??
-                    Uri.https('www.google.com', '/search', {
-                      'q': part.exactName,
-                    }),
-                mode: LaunchMode.externalApplication,
-              ),
-              icon: const Icon(Icons.open_in_new),
-              label: Text(link == null ? 'Search the web' : 'Open the shop'),
+          if (part.optional) const Text('You can do without it.'),
+          OutlinedButton.icon(
+            onPressed: () => launchUrl(
+              link ??
+                  Uri.https('www.google.com', '/search', {'q': part.exactName}),
+              mode: LaunchMode.externalApplication,
             ),
-          ],
-        ),
+            icon: const Icon(Icons.open_in_new),
+            label: Text(link == null ? 'Search the web' : 'Open the shop'),
+          ),
+        ],
       ),
     );
   }

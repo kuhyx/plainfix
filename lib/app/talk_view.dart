@@ -51,24 +51,22 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final step = message.step;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.sm,
-          children: [
-            Text(
-              '${message.fromUser ? 'You' : 'Claude'}'
-              '${step == null ? '' : ' · step ${step + 1}'}',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            if (message.text.isNotEmpty) SelectableText(message.text),
-            for (final (i, q) in message.questions.indexed)
-              Text('${i + 1}. ${q.text}'),
-            for (final m in message.media) MediaThumb(app, repair.id, m),
-          ],
-        ),
+    return AppCard(
+      margin: const EdgeInsets.all(AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(
+            '${message.fromUser ? 'You' : 'Claude'}'
+            '${step == null ? '' : ' · step ${step + 1}'}',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          if (message.text.isNotEmpty) SelectableText(message.text),
+          for (final (i, q) in message.questions.indexed)
+            Text('${i + 1}. ${q.text}'),
+          for (final m in message.media) MediaThumb(app, repair.id, m),
+        ],
       ),
     );
   }
