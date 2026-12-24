@@ -11,11 +11,12 @@ class LastingRun {
   final String base;
 
   /// Runs "$@" on the files at $0 and writes its exit code last. TERM ends the
-  /// program and leaves no code: the run was cut off.
+  /// program and leaves no code: the run was cut off. The number is told only
+  /// once TERM does that.
   static const _script = r'''
+trap 'kill -9 $!; exit' TERM
 echo $$ >"$0.pid"
 "$@" <"$0.in" >"$0.out" 2>"$0.err" &
-trap "kill -9 $!; exit" TERM
 wait $!
 echo $? >"$0.code.new" && mv "$0.code.new" "$0.code"
 ''';
@@ -50,8 +51,8 @@ echo $? >"$0.code.new" && mv "$0.code.new" "$0.code"
   }
 
   /// Starts the program, unless an earlier host did. A run that was cut off,
-  /// say by a restart of the PC, starts again. Throws when the folder of its
-  /// files is gone: the user has deleted the repair.
+  /// say by a restart of the PC, starts again. When the folder of its files is
+  /// gone, for the user has deleted the repair, this or [lines] throws.
   Future<void> start(
     String executable,
     List<String> arguments, {
@@ -75,7 +76,7 @@ echo $? >"$0.code.new" && mv "$0.code.new" "$0.code"
       includeParentEnvironment: false,
       mode: ProcessStartMode.detached,
     );
-    while (_read('pid').isEmpty) {
+    while (_read('pid').isEmpty && _file('in').existsSync()) {
       await Future<void>.delayed(_look);
     }
   }

@@ -66,6 +66,16 @@ void main() {
     expect(File('${folder.path}/starts').existsSync(), isFalse);
   });
 
+  test('a run whose folder is deleted while it starts ends', () async {
+    final turn = Directory('${folder.path}/turn')..createSync();
+    run = LastingRun('${turn.path}/0');
+    final started = start('sleep 20');
+    turn.deleteSync(recursive: true);
+    await started;
+    await expectLater(run.lines.toList(), throwsA(isA<FileSystemException>()));
+    expect(File('${folder.path}/starts').existsSync(), isFalse);
+  });
+
   test("another program with the run's number is not the run", () async {
     File('${run.base}.pid').writeAsStringSync('$pid');
     expect(run.isAlive, isFalse);
