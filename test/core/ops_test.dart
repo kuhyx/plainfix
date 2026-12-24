@@ -1,0 +1,107 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:plainfix/core/ops.dart';
+import 'package:plainfix/core/repair.dart';
+
+import '../repairs.dart';
+
+void main() {
+  const photo = Media('abcd.jpg', MediaKind.photo);
+  final create = CreateRepair(
+    repairId: 'repair-1',
+    at: t0,
+    device: const Device(name: 'Fan'),
+    text: 'It is loud.',
+    media: const [photo],
+  );
+  final send = SendMessage(
+    repairId: 'repair-1',
+    at: t0,
+    messageId: 'm-1',
+    text: 'Look',
+    media: const [photo],
+    step: 1,
+  );
+  SetTick tick({
+    int step = 0,
+    String text = 'You turn the screw.',
+    bool done = true,
+  }) => SetTick(
+    repairId: 'repair-1',
+    at: t0,
+    step: step,
+    stepText: text,
+    done: done,
+  );
+
+  test('every op comes back whole from JSON', () {
+    for (final op in [
+      create,
+      send,
+      tick(),
+      RetryTurn(repairId: 'repair-1', at: t0),
+      DeleteRepair(repairId: 'repair-1', at: t0),
+    ]) {
+      final j = (jsonDecode(jsonEncode(op.toJson())) as Map)
+          .cast<String, Object?>();
+      final back = RepairOp.fromJson(j);
+      expect(back.runtimeType, op.runtimeType);
+      expect(back.toJson(), op.toJson());
+      expect(back.media.length, op.media.length);
+    }
+  });
+
+  test('a bad id or an unknown op is refused', () {
+    final j = create.toJson();
+    expect(
+      () => RepairOp.fromJson({...j, 'repairId': '../x'}),
+      throwsFormatException,
+    );
+    expect(
+      () => RepairOp.fromJson({...j, 'op': 'burn'}),
+      throwsFormatException,
+    );
+  });
+
+  test('create makes a repair once', () {
+    final made = create.apply(null);
+    expect(made.status, Status.thinking);
+    expect(made.device.name, 'Fan');
+    expect(made.messages.single.media.single.id, 'abcd.jpg');
+    expect(create.apply(made), same(made));
+  });
+
+  test('a message gives Claude the turn, once', () {
+    final after = send.apply(aRepair(error: 'old'))!;
+    expect(after.status, Status.thinking);
+    expect(after.error, '');
+    expect(after.messages.last.step, 1);
+    expect(send.apply(after), same(after));
+    expect(send.apply(null), isNull);
+  });
+
+  test('a tick lands only on the step it was made for', () {
+    final repair = aRepair();
+    expect(tick().apply(repair)!.ticks, {0});
+    expect(tick(done: false).apply(aRepair(ticks: {0}))!.ticks, isEmpty);
+    expect(tick(text: 'You do else.').apply(repair), same(repair));
+    expect(tick(step: 9).apply(repair), same(repair));
+    expect(tick(step: -1).apply(repair), same(repair));
+    expect(tick().apply(null), isNull);
+  });
+
+  test('retry works only on a failed turn', () {
+    final retry = RetryTurn(repairId: 'repair-1', at: t0);
+    final failed = aRepair(status: Status.failed, error: 'x');
+    expect(retry.apply(failed)!.status, Status.thinking);
+    expect(retry.apply(failed)!.error, '');
+    final ready = aRepair();
+    expect(retry.apply(ready), same(ready));
+  });
+
+  test('delete leaves nothing', () {
+    final op = DeleteRepair(repairId: 'repair-1', at: t0);
+    expect(op.apply(aRepair()), isNull);
+  });
+}
