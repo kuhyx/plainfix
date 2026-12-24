@@ -153,6 +153,11 @@ void main() {
     expect(said.length, greaterThanOrEqualTo(3));
   });
 
+  test('nets that end at this PC are not offered to the phone', () {
+    const nets = ['wlan0', 'enp3s0', 'wg0', 'docker0', 'br-53aa', 'veth1'];
+    expect(nets.where(phoneCanReach), ['wlan0', 'enp3s0', 'wg0']);
+  });
+
   test('help and wrong options start nothing', () async {
     expect(await start(['--help']), isNull);
     expect(await runHost(['--help'], say: said.add), isNull);

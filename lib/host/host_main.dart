@@ -37,6 +37,11 @@ String pairCode(Directory data) {
   return code;
 }
 
+/// Whether a phone could reach this PC over the net [name]: the nets that
+/// containers and virtual machines use end at this PC.
+bool phoneCanReach(String name) =>
+    !RegExp('^(docker|br-|veth|virbr|podman)').hasMatch(name);
+
 /// Starts the host; null when [arguments] only ask for help or are wrong.
 Future<HttpServer?> runHost(
   List<String> arguments, {
@@ -96,7 +101,8 @@ Future<HttpServer?> runHost(
   say('  http://127.0.0.1:${server.port}');
   if (lan) {
     final nets = await NetworkInterface.list(type: InternetAddressType.IPv4);
-    for (final a in nets.expand((n) => n.addresses)) {
+    final open = nets.where((n) => phoneCanReach(n.name));
+    for (final a in open.expand((n) => n.addresses)) {
       say('  http://${a.address}:${server.port}');
     }
   }
