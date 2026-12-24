@@ -35,11 +35,15 @@ void main() {
     done: done,
   );
 
+  SetHave have({bool have = true}) =>
+      SetHave(repairId: 'repair-1', at: t0, what: 'new port', have: have);
+
   test('every op comes back whole from JSON', () {
     for (final op in [
       create,
       send,
       tick(),
+      have(),
       RetryTurn(repairId: 'repair-1', at: t0),
       DeleteRepair(repairId: 'repair-1', at: t0),
     ]) {
@@ -98,6 +102,26 @@ void main() {
     expect(retry.apply(failed)!.error, '');
     final ready = aRepair();
     expect(retry.apply(ready), same(ready));
+  });
+
+  test('retry has Claude draw again', () {
+    final retry = RetryTurn(repairId: 'repair-1', at: t0);
+    final after = retry.apply(aRepair(pictures: {}, pictureError: 'x'))!;
+    expect(after.status, Status.ready);
+    expect(after.pictureError, '');
+    expect(after.isDrawing, isTrue);
+    expect(retry.apply(null), isNull);
+  });
+
+  test('the user marks what is in the house, and takes it back', () {
+    final repair = aRepair();
+    expect(repair.missing.single.what, 'new port');
+    final after = have().apply(repair)!;
+    expect(after.have, {'new port'});
+    expect(after.missing, isEmpty);
+    expect(have().apply(after), same(after));
+    expect(have(have: false).apply(after)!.have, isEmpty);
+    expect(have().apply(null), isNull);
   });
 
   test('delete leaves nothing', () {

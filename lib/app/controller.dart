@@ -174,8 +174,11 @@ class AppController extends ChangeNotifier {
     if (!_localOnly.contains(op.repairId)) _outbox.add(op);
     if (after == null) {
       _localOnly.remove(op.repairId);
-      for (final m in before!.messages.expand((m) => m.media)) {
-        await store.deleteMedia(m.id);
+      for (final id in [
+        for (final m in before!.messages) ...m.media.map((m) => m.id),
+        ...?before.pictures?.values,
+      ]) {
+        await store.deleteMedia(id);
       }
     }
     notifyListeners();
@@ -296,7 +299,7 @@ class AppController extends ChangeNotifier {
         await _save();
       }
       final state = await client.state();
-      if (_host == address) _merge(state);
+      if (_host == address) await _merge(state);
       _trouble = refused;
       _misses = 0;
       await _save();
@@ -312,7 +315,9 @@ class AppController extends ChangeNotifier {
     if (_host == null) return;
     notifyListeners();
     final busy = _repairs.values.any(
-      (r) => r.status == Status.thinking && !_localOnly.contains(r.id),
+      (r) =>
+          (r.status == Status.thinking || r.isDrawing) &&
+          !_localOnly.contains(r.id),
     );
     final wait = switch (null) {
       _ when _trouble.isNotEmpty => 10,
@@ -347,7 +352,8 @@ class AppController extends ChangeNotifier {
 
   /// The PC's view, with what the user did since on top. A repair the PC does
   /// not know stays here, so another PC or an emptied one loses nothing.
-  void _merge(HostState state) {
+  Future<void> _merge(HostState state) async {
+    final pictures = _pictures;
     _progress = state.progress;
     final known = {for (final r in state.repairs) r.id};
     final waiting = {for (final o in _outbox) o.repairId};
@@ -365,7 +371,16 @@ class AppController extends ChangeNotifier {
     }
     // The next turn must not start with the steps of the last one.
     _work.removeWhere((id, _) => _repairs[id]?.status != Status.thinking);
+    // Those of steps that a new guide no longer has.
+    for (final id in pictures.difference(_pictures)) {
+      await store.deleteMedia(id);
+    }
   }
+
+  /// The picture files of all steps.
+  Set<String> get _pictures => {
+    for (final r in _repairs.values) ...?r.pictures?.values,
+  };
 
   @override
   void dispose() {

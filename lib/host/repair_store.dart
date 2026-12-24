@@ -3,8 +3,12 @@ import 'dart:io';
 
 import '../core/repair.dart';
 
+/// What Claude does on a repair, each in a folder of that name: its turn in
+/// the talk, and the pictures of the steps.
+enum Job { turn, draw }
+
 /// Repairs on the PC's disk: one folder each, with `repair.json` and the
-/// user's files in `media/`. Callers pass only ids that [isSafeId] allows.
+/// files of the talk and the steps in `media/`. Callers pass only ids that [isSafeId] allows.
 class RepairStore {
   const RepairStore(this.root);
 
@@ -15,7 +19,11 @@ class RepairStore {
   File mediaFile(String id, String mediaId) =>
       File('${folder(id).path}/media/$mediaId');
 
-  /// The user's files of repair [id] that are here, whole.
+  /// The drawing that the picture [mediaId] of a step was made from.
+  File drawingFile(String id, String mediaId) =>
+      File('${folder(id).path}/drawings/$mediaId.svg');
+
+  /// The files of repair [id] that are here, whole.
   List<String> mediaIds(String id) {
     final dir = Directory('${folder(id).path}/media');
     return [
@@ -33,19 +41,23 @@ class RepairStore {
       ? Repair.fromJson((jsonDecode(file.readAsStringSync()) as Map).cast())
       : null;
 
-  /// What the next host needs to go on with a turn when this one stops.
-  Directory turn(String id) => Directory('${folder(id).path}/turn');
+  /// What the next host needs to go on with [job] when this one stops.
+  Directory job(String id, Job job) =>
+      Directory('${folder(id).path}/${job.name}');
 
-  /// The repair as it was when the turn that has not ended yet began.
-  Repair? turnStart(String id) => _parse(File('${turn(id).path}/repair.json'));
+  File _start(String id, Job job) =>
+      File('${this.job(id, job).path}/repair.json');
 
-  void beginTurn(Repair repair) {
-    endTurn(repair.id);
-    turn(repair.id).createSync(recursive: true);
-    _swap(File('${turn(repair.id).path}/repair.json'), repair);
+  /// The repair as it was when the [job] that has not ended yet began.
+  Repair? jobStart(String id, Job job) => _parse(_start(id, job));
+
+  void beginJob(Repair repair, Job job) {
+    endJob(repair.id, job);
+    this.job(repair.id, job).createSync(recursive: true);
+    _swap(_start(repair.id, job), repair);
   }
 
-  void endTurn(String id) => _drop(turn(id));
+  void endJob(String id, Job job) => _drop(this.job(id, job));
 
   /// All repairs, newest first.
   List<Repair> all() => [

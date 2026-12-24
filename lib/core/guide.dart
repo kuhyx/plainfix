@@ -23,12 +23,18 @@ class GlossaryEntry {
 
 /// One small thing to do.
 class GuideStep {
-  const GuideStep(this.text, {required this.done, this.warning = ''});
+  const GuideStep(
+    this.text, {
+    required this.done,
+    this.warning = '',
+    this.uses = const [],
+  });
 
   factory GuideStep.fromJson(Json j) => GuideStep(
     j.str('text'),
     done: j.str('done'),
     warning: j.optStr('warning'),
+    uses: j.strings('uses'),
   );
 
   final String text;
@@ -37,10 +43,18 @@ class GuideStep {
   final String done;
   final String warning;
 
-  Json toJson() => {'text': text, 'done': done, 'warning': warning};
+  /// The things the user must have at hand for it, each by its [Part.what].
+  final List<String> uses;
+
+  Json toJson() => {
+    'text': text,
+    'done': done,
+    'warning': warning,
+    'uses': uses,
+  };
 }
 
-/// Something to buy.
+/// A thing the user needs, whether it is bought or in the house already.
 class Part {
   const Part({
     required this.what,
@@ -173,6 +187,18 @@ class Guide {
 
   /// Word rules this guide still breaks after every retry; empty for a good one.
   final List<String> brokenRules;
+
+  /// Things a step uses that are not in [parts]: the user would find out in
+  /// the middle of the work that one is not there.
+  List<String> get unlisted {
+    final listed = {for (final p in parts) p.what.toLowerCase()};
+    return [
+      for (final (i, s) in steps.indexed)
+        for (final u in s.uses)
+          if (!listed.contains(u.toLowerCase()))
+            'step ${i + 1} uses "$u", but no part has that "what"',
+    ];
+  }
 
   Guide withBrokenRules(List<String> rules) =>
       Guide.fromJson({...toJson(), 'brokenRules': rules});

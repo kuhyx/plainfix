@@ -12,16 +12,22 @@ import 'support.dart';
 
 void main() {
   late AppController app;
+  late int needsOpened;
 
   /// Shows the guide of [repair], fresh each time the app changes.
   Future<void> open(WidgetTester t, Repair repair) async {
     app = controller();
+    needsOpened = 0;
     await app.addLocal(repair);
     await show(
       t,
       ListenableBuilder(
         listenable: app,
-        builder: (_, _) => GuideView(app: app, repair: app.repair(repair.id)!),
+        builder: (_, _) => GuideView(
+          app: app,
+          repair: app.repair(repair.id)!,
+          onNeeds: () => needsOpened++,
+        ),
       ),
     );
   }
@@ -45,6 +51,20 @@ void main() {
     expect(find.text('Step 1 of 2'), findsOne);
     expect(find.text('You turn the screw.'), findsOne);
     expect(find.text('You see the screw move.'), findsOne);
+  });
+
+  testWidgets('names what to get before the first step', (t) async {
+    const start = 'Get these first';
+    await open(t, aRepair());
+    expect(find.text(start), findsNothing, reason: 'the dangers come first');
+    await tap(t, 'I have read this');
+    expect(find.text(start), findsOne);
+    expect(find.text('new port'), findsOne);
+    await tap(t, 'Tick what you have, buy the rest');
+    expect(needsOpened, 1);
+    await app.addLocal(aRepair(have: {'new port'}));
+    await t.pumpAndSettle();
+    expect(find.text(start), findsNothing);
   });
 
   testWidgets('goes on by itself with each tick, to the end', (t) async {

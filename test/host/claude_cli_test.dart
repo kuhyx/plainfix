@@ -221,4 +221,11 @@ void main() {
     expect(a[a.indexOf('--effort') + 1], 'low');
     expect(a.last, 'P');
   });
+
+  test('without the web it may read its own folder only', () {
+    final a = ClaudeCli(systemPrompt: 'P', web: false).arguments;
+    expect(a[a.indexOf('--tools') + 1], 'Read');
+    expect(a.where((x) => x.contains('Web')), isEmpty);
+    expect(a, contains('Read(./**)'));
+  });
 }

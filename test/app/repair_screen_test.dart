@@ -45,6 +45,13 @@ void main() {
     expect(find.text('battery'), findsOne);
   });
 
+  testWidgets('goes from the guide to the things to get', (t) async {
+    await app.dangersRead(aRepair());
+    await open(t, aRepair());
+    await tap(t, 'Tick what you have, buy the rest');
+    expect(find.text('Still to get: 1'), findsOne);
+  });
+
   testWidgets('keeps half-written text while another tab shows', (t) async {
     await open(t, aRepair());
     await tap(t, 'Talk');

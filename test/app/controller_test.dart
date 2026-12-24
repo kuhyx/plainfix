@@ -28,13 +28,6 @@ void main() {
   final delete = DeleteRepair(repairId: 'repair-1', at: t0);
   final bytes = Uint8List.fromList([1, 2]);
 
-  /// An app linked to [pc].
-  Future<AppController> linked(FakePc pc, [MemoryStore? store]) async {
-    final app = controller(pc: pc, store: store);
-    await app.connect(FakePc.address);
-    return app;
-  }
-
   test('all is still there after a restart', () async {
     final store = MemoryStore();
     final app = controller(store: store);
@@ -395,21 +388,6 @@ void main() {
       await app.act(delete);
       expect(app.repairs, isEmpty);
     });
-  });
-
-  test('files come from here first, then from the PC', () async {
-    final pc = FakePc()
-      ..repairs['repair-1'] = aRepair()
-      ..files['abcd.jpg'] = bytes;
-    final store = MemoryStore();
-    final app = await linked(pc, store);
-    expect(await app.media('repair-1', 'abcd.jpg'), bytes);
-    expect(store.files.keys, ['abcd.jpg']);
-    expect(await app.media('repair-1', 'none.jpg'), isNull);
-    pc.down = true;
-    expect(await app.media('repair-1', 'abcd.jpg'), bytes);
-    expect(await app.media('repair-1', 'none.jpg'), isNull);
-    expect(await controller().media('repair-1', 'abcd.jpg'), isNull);
   });
 
   test('the defaults use the real clock, chance and network', () {

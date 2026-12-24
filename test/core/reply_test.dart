@@ -47,6 +47,43 @@ void main() {
     expect(after.ticks, {0});
   });
 
+  test('pictures move along with the steps that stay the same', () {
+    GuideStep step(String text) => GuideStep(text, done: 'x');
+    final old = goodGuide(steps: [for (final s in 'abcd'.split('')) step(s)]);
+    final changed = GuideReply(
+      goodGuide(steps: [for (final s in 'axycd'.split('')) step(s)]),
+    );
+    final repair = aRepair(
+      guide: old,
+      pictures: {0: 'a.png', 1: 'b.png', 2: 'c.png', 3: 'd.png'},
+      pictureError: 'old',
+    );
+    final after = changed.applyTo(repair, t1);
+    expect(after.pictures, {0: 'a.png', 3: 'c.png', 4: 'd.png'});
+    expect(after.pictureError, '');
+    expect(changed.applyTo(aRepair(guide: old), t1).pictures, isNull);
+    expect(GuideReply(old).applyTo(repair, t1).pictures, repair.pictures);
+  });
+
+  test('steps with the same words keep pictures only in the same number', () {
+    Guide guide(String steps) => goodGuide(
+      steps: [for (final s in steps.split('')) GuideStep(s, done: 'x')],
+    );
+    final repair = aRepair(
+      guide: guide('abcb'),
+      pictures: {0: 'a.png', 1: 'b1.png', 3: 'b2.png'},
+    );
+    Map<int, String>? after(String steps) =>
+        GuideReply(guide(steps)).applyTo(repair, t1).pictures;
+    expect(after('xabcyb'), {1: 'a.png', 2: 'b1.png', 5: 'b2.png'});
+    expect(after('babcb'), {1: 'a.png'});
+  });
+
+  test('a guide that uses a thing it does not list goes back', () {
+    final judged = read(guideReply(goodGuide(parts: const [])));
+    expect(judged.problems.single, contains('step 2 uses "new port"'));
+  });
+
   test('a guide with hard words is named as broken', () {
     final judged = read(guideReply(goodGuide(title: 'Remove connector')));
     expect(judged.isGood, isFalse);

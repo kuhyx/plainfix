@@ -167,7 +167,7 @@ void main() {
     expect(prompts[1], contains('User: More'));
     final repair = store.read('repair-1')!;
     expect(repair.messages.last.text, 'Yes.');
-    expect(store.turn('repair-1').existsSync(), isFalse);
+    expect(store.job('repair-1', Job.turn).existsSync(), isFalse);
   });
 
   test('deleting a repair ends the run that works on it', () async {

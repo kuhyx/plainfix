@@ -37,6 +37,7 @@ void main() {
       aRepair(
         notes: 'It is the G3.',
         ticks: {1, 0},
+        have: {'new port'},
         messages: [
           userSays('Dead port'),
           Message(
@@ -56,12 +57,14 @@ void main() {
     expect(text, contains('- asked (video): Any light?'));
     expect(text, contains('YOUR NOTES\nIt is the G3.'));
     expect(text, contains('Steps done: 1, 2'));
+    expect(text, contains('Things the user has: new port'));
     expect(text, contains('Answer the last message'));
   });
 
   test('proof of a step asks for a check', () {
     final text = prompt(aRepair(messages: [userSays('Done', step: 1)]));
     expect(text, contains('Steps done: none'));
+    expect(text, contains('Things the user has: none marked'));
     expect(text, contains('The last message is about step 2.'));
   });
 

@@ -146,6 +146,9 @@ class Repair {
     this.messages = const [],
     this.guide,
     this.ticks = const {},
+    this.have = const {},
+    this.pictures,
+    this.pictureError = '',
     this.notes = '',
     this.error = '',
   });
@@ -161,6 +164,15 @@ class Repair {
         ? null
         : Guide.fromJson((j['guide']! as Map).cast()),
     ticks: j.items('ticks').cast<int>().toSet(),
+    have: j.strings('have').toSet(),
+    pictures: j['pictures'] == null
+        ? null
+        : {
+            for (final MapEntry(:key, :value)
+                in (j['pictures']! as Map).cast<String, String>().entries)
+              int.parse(key): value,
+          },
+    pictureError: j.optStr('pictureError'),
     notes: j.optStr('notes'),
     error: j.optStr('error'),
   );
@@ -175,6 +187,16 @@ class Repair {
 
   /// Steps (from 0) that are done.
   final Set<int> ticks;
+
+  /// The things of the guide the user has, each by its [Part.what].
+  final Set<String> have;
+
+  /// The picture file of each step (from 0) that is drawn. Null when nobody
+  /// draws this repair: it has no PC, or one too old to.
+  final Map<int, String>? pictures;
+
+  /// Why the steps that still lack a picture get none for now.
+  final String pictureError;
 
   /// Claude's own research notes, handed back to it on every turn.
   final String notes;
@@ -194,6 +216,33 @@ class Repair {
 
   bool get isDone => guide != null && ticks.length == guide!.steps.length;
 
+  /// What the user still has to get before the work can start.
+  List<Part> get missing => [
+    for (final p in guide?.parts ?? const <Part>[])
+      if (!p.optional && !have.contains(p.what)) p,
+  ];
+
+  /// Steps (from 0) with no picture yet, the ones the user needs next first.
+  List<int> get undrawn {
+    final now = currentStep;
+    final left = [
+      for (var i = 0; i < (guide?.steps.length ?? 0); i++)
+        if (!(pictures?.containsKey(i) ?? false)) i,
+    ];
+    return [...left.where((i) => i >= now), ...left.where((i) => i < now)];
+  }
+
+  /// Whether there is still a use for pictures that are not there.
+  bool get wantsPictures =>
+      guide != null &&
+      !isDone &&
+      status != Status.stopped &&
+      pictureError.isEmpty &&
+      undrawn.isNotEmpty;
+
+  /// Whether Claude draws the steps of this repair now.
+  bool get isDrawing => pictures != null && wantsPictures;
+
   /// The first step that is not done yet, or the last one.
   int get currentStep {
     final count = guide?.steps.length ?? 0;
@@ -212,6 +261,9 @@ class Repair {
     List<Message>? messages,
     Guide? guide,
     Set<int>? ticks,
+    Set<String>? have,
+    Map<int, String>? pictures,
+    String? pictureError,
     String? notes,
     String? error,
   }) => Repair(
@@ -223,6 +275,9 @@ class Repair {
     messages: messages ?? this.messages,
     guide: guide ?? this.guide,
     ticks: ticks ?? this.ticks,
+    have: have ?? this.have,
+    pictures: pictures ?? this.pictures,
+    pictureError: pictureError ?? this.pictureError,
     notes: notes ?? this.notes,
     error: error ?? this.error,
   );
@@ -236,6 +291,9 @@ class Repair {
     'messages': [for (final m in messages) m.toJson()],
     'guide': guide?.toJson(),
     'ticks': ticks.toList()..sort(),
+    'have': have.toList(),
+    'pictures': pictures?.map((step, id) => MapEntry('$step', id)),
+    'pictureError': pictureError,
     'notes': notes,
     'error': error,
   };

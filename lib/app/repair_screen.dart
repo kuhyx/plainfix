@@ -105,9 +105,19 @@ class RepairScreen extends StatelessWidget {
                         ? talk
                         : TabBarView(
                             children: [
-                              _Kept(GuideView(app: app, repair: repair)),
+                              _Kept(
+                                Builder(
+                                  builder: (context) => GuideView(
+                                    app: app,
+                                    repair: repair,
+                                    onNeeds: () =>
+                                        DefaultTabController.of(context)
+                                            .animateTo(2),
+                                  ),
+                                ),
+                              ),
                               _Kept(talk),
-                              BuyView(guide: guide),
+                              BuyView(app: app, repair: repair),
                               WordsView(guide.glossary),
                             ],
                           ),

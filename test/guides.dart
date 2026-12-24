@@ -10,6 +10,7 @@ Guide goodGuide({
       'You lift the battery.',
       done: 'You hold it.',
       warning: 'You do not bend it.',
+      uses: ['new port'],
     ),
   ],
   List<GlossaryEntry> glossary = const [

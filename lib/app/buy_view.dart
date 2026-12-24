@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/guide.dart';
+import '../core/ops.dart';
+import '../core/repair.dart';
+import 'controller.dart';
 import 'plain_text.dart';
 
 /// What the needed parts cost in all, per currency: "12.50 USD + 30.00 PLN".
@@ -18,46 +21,71 @@ String totalPrice(List<Part> parts) {
   ].join(' + ');
 }
 
-/// All the user has to buy, with what it costs and where.
+/// All the user needs, with what it costs and where. What is in the house
+/// already is ticked off; the rest is to buy.
 class BuyView extends StatelessWidget {
-  const BuyView({required this.guide, super.key});
+  const BuyView({required this.app, required this.repair, super.key});
 
-  final Guide guide;
+  final AppController app;
+  final Repair repair;
 
   @override
   Widget build(BuildContext context) {
+    final guide = repair.guide!;
     if (guide.parts.isEmpty) {
       return const EmptyState(
         icon: Icons.shopping_basket_outlined,
-        title: 'Nothing to buy',
-        message: 'You need no new parts or tools.',
+        title: 'Nothing to get',
+        message: 'This guide names no parts or tools.',
       );
     }
-    final total = totalPrice(guide.parts);
+    final missing = repair.missing;
+    final total = totalPrice(missing);
+    final style = Theme.of(context).textTheme.titleMedium;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        if (total.isNotEmpty)
-          Text(
-            'About $total in all',
-            style: Theme.of(context).textTheme.titleMedium,
+        Text(
+          missing.isEmpty
+              ? 'You have all you need.'
+              : 'Still to get: ${missing.length}',
+          style: style,
+        ),
+        if (total.isNotEmpty) Text('About $total in all', style: style),
+        for (final p in guide.parts)
+          _PartCard(
+            p,
+            guide.glossary,
+            have: repair.have.contains(p.what),
+            onHave: (have) => app.act(
+              SetHave(
+                repairId: repair.id,
+                at: app.now().toUtc(),
+                what: p.what,
+                have: have,
+              ),
+            ),
           ),
-        for (final p in guide.parts) _PartCard(p, guide.glossary),
       ],
     );
   }
 }
 
 class _PartCard extends StatelessWidget {
-  const _PartCard(this.part, this.glossary);
+  const _PartCard(
+    this.part,
+    this.glossary, {
+    required this.have,
+    required this.onHave,
+  });
 
   final Part part;
   final List<GlossaryEntry> glossary;
+  final bool have;
+  final ValueChanged<bool> onHave;
 
   @override
   Widget build(BuildContext context) {
-    final price = part.price;
-    final link = part.link;
     return AppCard(
       margin: const EdgeInsets.all(AppSpacing.xs),
       child: Column(
@@ -70,33 +98,48 @@ class _PartCard extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           PlainText(part.why, glossary: glossary),
-          SelectableText(part.exactName),
-          Text(
-            price == null
-                ? 'No price found'
-                : [
-                    '${price.toStringAsFixed(2)} ${part.currency}',
-                    if (part.shop.isNotEmpty) part.shop,
-                    if (part.checkedOn.isNotEmpty) part.checkedOn,
-                  ].join(' · '),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('I have it'),
+            value: have,
+            onChanged: (now) => onHave(now!),
           ),
-          if (price != null && !part.seen)
-            Text(
-              'Price not checked in the shop',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (part.optional) const Text('You can do without it.'),
-          OutlinedButton.icon(
-            onPressed: () => launchUrl(
-              link ??
-                  Uri.https('www.google.com', '/search', {'q': part.exactName}),
-              mode: LaunchMode.externalApplication,
-            ),
-            icon: const Icon(Icons.open_in_new),
-            label: Text(link == null ? 'Search the web' : 'Open the shop'),
-          ),
+          if (!have) ..._shop(context),
         ],
       ),
     );
+  }
+
+  /// What to buy, for how much and where.
+  List<Widget> _shop(BuildContext context) {
+    final price = part.price;
+    final link = part.link;
+    return [
+      SelectableText(part.exactName),
+      Text(
+        price == null
+            ? 'No price found'
+            : [
+                '${price.toStringAsFixed(2)} ${part.currency}',
+                if (part.shop.isNotEmpty) part.shop,
+                if (part.checkedOn.isNotEmpty) part.checkedOn,
+              ].join(' · '),
+      ),
+      if (price != null && !part.seen)
+        Text(
+          'Price not checked in the shop',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      if (part.optional) const Text('You can do without it.'),
+      OutlinedButton.icon(
+        onPressed: () => launchUrl(
+          link ?? Uri.https('www.google.com', '/search', {'q': part.exactName}),
+          mode: LaunchMode.externalApplication,
+        ),
+        icon: const Icon(Icons.open_in_new),
+        label: Text(link == null ? 'Search the web' : 'Open the shop'),
+      ),
+    ];
   }
 }

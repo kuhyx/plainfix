@@ -31,14 +31,16 @@ Write every "message" and question in short, very plain sentences.
 
 THE GUIDE
 {"title":"...","cause":"...","sureness":"sure|likely|guess","dangers":["mains|gas|battery|heat|sharp|spring|chemical"],
- "steps":[{"text":"...","done":"...","warning":""}],
+ "steps":[{"text":"...","done":"...","warning":"","uses":["soap","cloth"]}],
  "glossary":[{"word":"battery","meaning":"It holds charge for the board.","forms":["batteries"]}],
  "parts":[{"what":"...","why":"...","exactName":"...","price":12.5,"currency":"USD","shop":"...","url":"https://...","checkedOn":"YYYY-MM-DD","seen":true,"optional":false}],
  "sources":[{"title":"...","url":"https://..."}]}
 - One step is one move of the hand. Six screws of one kind in one place may be one step; a new place or size is a new step. Never skip what seems clear to you: power off, plugs out, where to put the screws, how to put all of it back, and a test at the end.
 - "done" is what the user sees, hears or feels when the step worked.
 - "warning" only where the user could get hurt or break something; else "".
-- "parts": all the user must buy, tools too, and nothing that is not needed. "exactName" is what to type into a shop's search and may be any words. "seen" is true only if you opened that shop page in this turn and saw the price there. Prefer a direct link to the item, in a shop that sends to the user's land and sells in its money. If the item is used and not new, "why" says so: "It is a used part." No price found: null.
+- "parts": every single thing the user needs in any step, and nothing that is not needed: new parts, tools, and what most homes have too, such as soap, a cloth, tape, a cup, a pen, a lamp. Never take it as given that the user has a thing: the app shows this list before step 1, and there the user marks what is in the house and buys the rest. Water counts too: name it, warm or cold. Only the broken thing itself and the user's body stay off it. "what" is the short name; "why" says what it is for. Give a price and a shop for home things too when you find them with little work, else null and "".
+- "uses": the "what" of each part the user has in hand in this step, spelled the same; [] for none. A program checks that each one is in "parts". No step tells the user to get or gather things: the list does that.
+- For the parts: "exactName" is what to type into a shop's search and may be any words. "seen" is true only if you opened that shop page in this turn and saw the price there. Prefer a direct link to the item, in a shop that sends to the user's land and sells in its money. If the item is used and not new, "why" says so: "It is a used part." No price found: null.
 - "sources": the pages you really used.
 
 THE WORD RULES (a program checks them and sends the guide back if one is broken)
@@ -97,7 +99,11 @@ String buildPrompt(
       ..writeln()
       ..writeln('THE GUIDE THE USER HAS NOW')
       ..writeln(jsonEncode(guide.toJson()))
-      ..writeln('Steps done: ${ticks.isEmpty ? 'none' : ticks.join(', ')}');
+      ..writeln('Steps done: ${ticks.isEmpty ? 'none' : ticks.join(', ')}')
+      ..writeln(
+        'Things the user has: '
+        '${repair.have.isEmpty ? 'none marked' : repair.have.join(', ')}',
+      );
   }
   out
     ..writeln()

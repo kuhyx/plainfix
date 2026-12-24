@@ -11,6 +11,7 @@ import 'claude_cli.dart';
 import 'lasting_run.dart';
 import 'media_prep.dart';
 import 'repair_store.dart';
+import 'step_drawer.dart';
 import 'work_log.dart';
 
 typedef AskClaude = Future<String> Function(
@@ -27,9 +28,12 @@ class RepairHost {
     required this.ask,
     required this.prep,
     required this.rules,
+    AskClaude? draw,
     this.now = DateTime.now,
     this.fixRounds = 4,
-  });
+  }) : _drawer = draw == null
+           ? null
+           : StepDrawer(store: store, ask: draw, prep: prep, now: now);
 
   final RepairStore store;
   final AskClaude ask;
@@ -40,16 +44,19 @@ class RepairHost {
   /// How often a reply that breaks the rules goes back to Claude.
   final int fixRounds;
 
+  /// Null when nobody draws.
+  final StepDrawer? _drawer;
+
   final _running = <String, Future<void>>{};
   final _work = <String, WorkLog>{};
 
   /// What was done in the turn that runs on repair [id]; null when none does.
   WorkLog? work(String id) => _work[id];
 
-  /// Goes on with the turns that ran when this program stopped.
+  /// Goes on with the turns and the pictures this program left off at.
   void resume() {
     for (final r in store.all()) {
-      _startTurn(r);
+      _start(r);
     }
   }
 
@@ -61,22 +68,25 @@ class RepairHost {
       for (var round = 0; round <= fixRounds; round++) {
         _run(op.repairId, round).kill();
       }
+      _drawer?.kill(op.repairId);
       store.delete(op.repairId);
     } else if (!identical(after, before)) {
       store.write(after);
-      _startTurn(after);
+      _start(after);
     }
     return after;
   }
 
-  /// Done when no turn is running.
+  /// Done when no turn is running and nothing is drawn.
   Future<void> idle() async {
     while (_running.isNotEmpty) {
       await Future.wait(_running.values.toList());
     }
+    await _drawer?.idle();
   }
 
-  void _startTurn(Repair repair) {
+  void _start(Repair repair) {
+    _drawer?.start(repair);
     if (repair.status != Status.thinking) return;
     _running[repair.id] ??= _turns(repair.id).whenComplete(() {
       _running.remove(repair.id);
@@ -85,20 +95,20 @@ class RepairHost {
   }
 
   LastingRun _run(String id, int round) =>
-      LastingRun('${store.turn(id).path}/$round');
+      LastingRun('${store.job(id, Job.turn).path}/$round');
 
   /// Runs turns until Claude has answered the newest message.
   Future<void> _turns(String id) async {
     while (true) {
-      var repair = store.turnStart(id);
+      var repair = store.jobStart(id, Job.turn);
       if (repair == null) {
         repair = store.read(id);
         if (repair == null || repair.status != Status.thinking) return;
-        store.beginTurn(repair);
+        store.beginJob(repair, Job.turn);
       }
       final log = _work[id] = WorkLog(
         now,
-        File('${store.turn(id).path}/times'),
+        File('${store.job(id, Job.turn).path}/times'),
       );
       Repair Function(Repair) change;
       try {
@@ -114,17 +124,14 @@ class RepairHost {
       // The user may have ticked, written or deleted while Claude worked.
       final latest = store.read(id);
       if (latest == null) return;
-      store.endTurn(id);
+      store.endJob(id, Job.turn);
       final after = change(latest);
       final newer = latest.userMessages > repair.userMessages;
-      store.write(
-        newer && after.status != Status.failed
-            ? after.copyWith(
-                updatedAt: after.updatedAt,
-                status: Status.thinking,
-              )
-            : after,
-      );
+      final next = newer && after.status != Status.failed
+          ? after.copyWith(updatedAt: after.updatedAt, status: Status.thinking)
+          : after;
+      store.write(next);
+      _drawer?.start(next);
     }
   }
 

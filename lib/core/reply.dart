@@ -59,6 +59,7 @@ sealed class Reply {
     List<Question> questions = const [],
     Guide? guide,
     Set<int>? ticks,
+    Map<int, String>? pictures,
     Verdict? verdict,
     int? step,
   }) => repair.copyWith(
@@ -67,6 +68,8 @@ sealed class Reply {
     error: '',
     guide: guide,
     ticks: ticks,
+    pictures: pictures,
+    pictureError: pictures == null ? null : '',
     notes: notes.isEmpty ? null : notes,
     messages: [
       ...repair.messages,
@@ -111,6 +114,7 @@ class GuideReply extends Reply {
       GuideReply(guide.withBrokenRules(rules), message: message, notes: notes);
 
   /// Steps done so far stay done as far as the new guide starts the same.
+  /// Pictures move along with their steps.
   @override
   Repair applyTo(Repair repair, DateTime at) {
     final old = repair.guide?.steps ?? const [];
@@ -127,7 +131,32 @@ class GuideReply extends Reply {
       status: Status.ready,
       guide: guide,
       ticks: repair.ticks.where((i) => i < same).toSet(),
+      pictures: _pictures(repair),
     );
+  }
+
+  /// The pictures of [repair] that still fit. Words that come up more often or
+  /// less often than before may now stand for another place, such as the other
+  /// arm of a pair of glasses: those steps are drawn again.
+  Map<int, String>? _pictures(Repair repair) {
+    final had = repair.pictures;
+    if (had == null) return null;
+    final before = _places(repair.guide!);
+    final now = _places(guide);
+    return {
+      for (final MapEntry(key: text, value: from) in before.entries)
+        if (now[text] case final to? when to.length == from.length)
+          for (final (n, i) in from.indexed) to[n]: ?had[i],
+    };
+  }
+
+  /// Where each step's text is in [guide], from 0.
+  static Map<String, List<int>> _places(Guide guide) {
+    final places = <String, List<int>>{};
+    for (final (i, s) in guide.steps.indexed) {
+      (places[s.text] ??= []).add(i);
+    }
+    return places;
   }
 }
 
@@ -202,8 +231,10 @@ Judged judge(String text, PlainRules rules) {
     return Judged(null, [e.message]);
   }
   return Judged(reply, [
-    if (reply is GuideReply)
+    if (reply is GuideReply) ...[
       for (final b in rules.check(reply.guide)) '$b',
+      ...reply.guide.unlisted,
+    ],
   ]);
 }
 

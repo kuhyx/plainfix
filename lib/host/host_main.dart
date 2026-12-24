@@ -7,12 +7,17 @@ import '../core/prompt.dart';
 import '../rules/plain_rules.dart';
 import '../rules/plain_words.dart';
 import 'claude_cli.dart';
+import 'drawing.dart';
 import 'host_server.dart';
 import 'media_prep.dart';
 import 'repair_host.dart';
 import 'repair_store.dart';
 
 const defaultPort = 8790;
+
+/// How hard Claude thinks for a picture. "high" takes half as long again for
+/// the same picture, and "low" saves little and places things less well.
+const drawEffort = 'medium';
 
 /// Where the host keeps repairs, the pair code and the speech model.
 Directory dataFolder(Map<String, String> environment) => Directory(
@@ -96,16 +101,19 @@ Future<HttpServer?> runHost(
   }
   final data = Directory(options.option('data')!);
   final code = pairCode(data);
+  AskClaude claude(String system, String effort, {required bool web}) =>
+      ask ??
+      ClaudeCli(
+        systemPrompt: system,
+        model: options.option('model')!,
+        effort: effort,
+        web: web,
+        environment: env,
+      ).ask;
   final host = RepairHost(
     store: RepairStore(Directory('${data.path}/repairs')),
-    ask:
-        ask ??
-        ClaudeCli(
-          systemPrompt: systemPrompt,
-          model: options.option('model')!,
-          effort: options.option('effort')!,
-          environment: env,
-        ).ask,
+    ask: claude(systemPrompt, options.option('effort')!, web: true),
+    draw: claude(drawSystemPrompt, drawEffort, web: false),
     prep: MediaPrep(speechModel: File('${data.path}/speech-model.bin')),
     rules: PlainRules(plainWords),
   )..resume();

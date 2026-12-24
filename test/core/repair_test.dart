@@ -14,6 +14,9 @@ void main() {
   test('a repair comes back whole from JSON', () {
     final repair = aRepair(
       ticks: {1, 0},
+      have: {'new port'},
+      pictures: {1: 'step-2-7.png'},
+      pictureError: 'no program',
       notes: 'model known',
       error: 'none',
       messages: [
@@ -31,6 +34,9 @@ void main() {
     final back = Repair.fromJson(json(repair.toJson()));
     expect(back.toJson(), repair.toJson());
     expect(back.toJson()['ticks'], [0, 1]);
+    expect(back.have, {'new port'});
+    expect(back.pictures, {1: 'step-2-7.png'});
+    expect(back.guide!.steps[1].uses, ['new port']);
   });
 
   test('a repair with no guide comes back too', () {
@@ -62,6 +68,38 @@ void main() {
     expect(aRepair(ticks: {0, 1}).isDone, isTrue);
   });
 
+  test('the pictures the user needs next come first', () {
+    expect(aRepair().undrawn, [0, 1]);
+    expect(aRepair(ticks: {0}).undrawn, [1, 0]);
+    expect(aRepair(pictures: {0: 'step-1-7.png'}).undrawn, [1]);
+    expect(aRepair(noGuide: true).undrawn, isEmpty);
+  });
+
+  test('pictures are drawn only while they are of use', () {
+    expect(aRepair().wantsPictures, isTrue);
+    expect(aRepair().isDrawing, isFalse, reason: 'nobody draws it');
+    expect(aRepair(pictures: {}).isDrawing, isTrue);
+    for (final none in [
+      aRepair(noGuide: true, pictures: {}),
+      aRepair(ticks: {0, 1}, pictures: {}),
+      aRepair(status: Status.stopped, pictures: {}),
+      aRepair(pictures: {}, pictureError: 'x'),
+      aRepair(pictures: {0: 'step-1-7.png', 1: 'step-2-7.png'}),
+    ]) {
+      expect(none.isDrawing, isFalse);
+    }
+  });
+
+  test('a part one can do without is not missing', () {
+    const parts = [
+      Part(what: 'Mat', why: 'x', exactName: 'x', optional: true),
+      Part(what: 'Soap', why: 'x', exactName: 'x'),
+    ];
+    final repair = aRepair(guide: goodGuide(parts: parts));
+    expect(repair.missing.map((p) => p.what), ['Soap']);
+    expect(aRepair(noGuide: true).missing, isEmpty);
+  });
+
   test('ids that could leave their folder are refused', () {
     expect(isSafeId('abcd-1234'), isTrue);
     expect(isSafeId('../up'), isFalse);
@@ -91,6 +129,17 @@ void main() {
       final guide = goodGuide().withBrokenRules(['cause: hard']);
       expect(guide.brokenRules, ['cause: hard']);
       expect(guide.steps, hasLength(2));
+    });
+
+    test('names what a step uses but no part lists', () {
+      expect(goodGuide().unlisted, isEmpty);
+      const soap = GuideStep('You wash it.', done: 'x', uses: ['Soap']);
+      expect(
+        goodGuide(steps: const [soap], parts: const []).unlisted.single,
+        contains('step 1 uses "Soap"'),
+      );
+      const parts = [Part(what: 'soap', why: 'x', exactName: 'x')];
+      expect(goodGuide(steps: const [soap], parts: parts).unlisted, isEmpty);
     });
 
     test('only web addresses become links', () {

@@ -127,3 +127,10 @@ AppController controller({MemoryStore? store, FakePc? pc}) {
 
 /// Lets each waiting future run.
 Future<void> settle() => pumpEventQueue(times: 60);
+
+/// An app linked to [pc].
+Future<AppController> linked(FakePc pc, [MemoryStore? store]) async {
+  final app = controller(pc: pc, store: store);
+  await app.connect(FakePc.address);
+  return app;
+}

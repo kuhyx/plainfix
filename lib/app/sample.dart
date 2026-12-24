@@ -40,18 +40,22 @@ const sampleGuide = Guide(
       'You push a thin book under the door.',
       done: 'You feel that the door stands still.',
       warning: 'You keep your hand off the hinge.',
+      uses: ['Thin book'],
     ),
     GuideStep(
       'You put an old cloth on the floor.',
       done: 'You see the cloth lie close to the door.',
+      uses: ['Old cloth'],
     ),
     GuideStep(
       'You put one drop of oil on the top pin.',
       done: 'You see the oil run down the pin.',
+      uses: ['Thin oil'],
     ),
     GuideStep(
       'You put one drop of oil on the low pin.',
       done: 'You see the oil run down the pin.',
+      uses: ['Thin oil'],
     ),
     GuideStep(
       'You pull the book out.',
@@ -61,6 +65,7 @@ const sampleGuide = Guide(
     GuideStep(
       'You wipe the wet oil off with the cloth.',
       done: 'You see a dry hinge.',
+      uses: ['Old cloth'],
     ),
   ],
   glossary: [
@@ -77,6 +82,16 @@ const sampleGuide = Guide(
       what: 'Thin oil',
       why: 'The oil makes the pins slide.',
       exactName: 'light machine oil 100 ml',
+    ),
+    Part(
+      what: 'Old cloth',
+      why: 'It takes up the oil that runs down.',
+      exactName: 'cotton cleaning cloth',
+    ),
+    Part(
+      what: 'Thin book',
+      why: 'It holds the door still.',
+      exactName: 'rubber door wedge',
     ),
   ],
 );

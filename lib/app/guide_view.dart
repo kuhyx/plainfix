@@ -8,6 +8,7 @@ import '../core/repair.dart';
 import 'composer.dart';
 import 'controller.dart';
 import 'plain_text.dart';
+import 'step_picture.dart';
 
 /// Fixed warnings, so that no guide can leave one out or soften it.
 const dangerWarnings = {
@@ -22,10 +23,18 @@ const dangerWarnings = {
 
 /// The guide, one page at a time: first what is wrong, then each step.
 class GuideView extends StatefulWidget {
-  const GuideView({required this.app, required this.repair, super.key});
+  const GuideView({
+    required this.app,
+    required this.repair,
+    required this.onNeeds,
+    super.key,
+  });
 
   final AppController app;
   final Repair repair;
+
+  /// Opens the list of all the user needs.
+  final VoidCallback onNeeds;
 
   @override
   State<GuideView> createState() => _GuideViewState();
@@ -118,6 +127,16 @@ class _GuideViewState extends State<GuideView> {
         const Text('Some words in this guide may be hard.'),
       _gap,
       for (final d in _guide.dangers) WarningBox(dangerWarnings[d]!),
+      if (!mustRead && widget.repair.missing.isNotEmpty) ...[
+        Text('Get these first', style: text.titleMedium),
+        for (final p in widget.repair.missing) _plain(p.what),
+        OutlinedButton.icon(
+          onPressed: widget.onNeeds,
+          icon: const Icon(Icons.shopping_basket_outlined),
+          label: const Text('Tick what you have, buy the rest'),
+        ),
+        _gap,
+      ],
       if (mustRead)
         FilledButton(
           onPressed: () => app.dangersRead(widget.repair),
@@ -157,6 +176,7 @@ class _GuideViewState extends State<GuideView> {
       Text('Step ${i + 1} of $count', style: theme.labelMedium),
       LinearProgressIndicator(value: widget.repair.ticks.length / count),
       _gap,
+      StepPicture(app: widget.app, repair: widget.repair, step: i),
       if (step.warning.isNotEmpty) WarningBox(step.warning),
       _plain(step.text, theme.titleLarge),
       _gap,

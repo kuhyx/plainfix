@@ -12,11 +12,13 @@ steps and very plain words.
 2. Claude reads all of it and searches the web: service manuals, repair sites,
    forums, shops. If something is missing, it asks you for it.
    Meanwhile you see each step live: what it searches, reads and thinks.
-3. You get a guide. One step is one move of the hand.
-4. You tick each step. You can also send a photo, a video or a message, and
-   Claude checks whether the step was done right.
-5. If you need parts or tools, you get a list with prices, shops and links. Each
+3. You get a list of every single thing you need, down to soap and a cloth.
+   You tick what is in the house; the rest has prices, shops and links. Each
    price says whether Claude really saw it on the shop's page.
+4. You get a guide. One step is one move of the hand. Claude draws a picture of
+   each one that shows what to do, with no words in it.
+5. You tick each step. You can also send a photo, a video or a message, and
+   Claude checks whether the step was done right.
 
 If the work could kill you (open mains power, gas, a swollen battery), there is
 no guide. Claude tells you who to call.
@@ -29,14 +31,22 @@ the guide's glossary, and that entry must keep the same rules. A program checks
 this, not Claude: a guide that breaks a rule goes back with the exact words that
 broke it.
 
+## The pictures
+
+Claude draws each step as shapes (SVG) and looks at your photos for it, so the
+thing in the picture looks like yours. It then looks at its own pictures and
+mends the ones that are not clear. This takes about a minute a step. The
+guide is there before the pictures are, and the step you are at comes first.
+A program lets only plain shapes through: no text, no links.
+
 ## Set it up
 
 Claude runs on your own PC, on your normal Claude plan. No API key is needed.
 
 You need [Flutter](https://docs.flutter.dev/get-started/install), the
 [`claude` program](https://code.claude.com/docs) signed in to your plan,
-`ffmpeg`, and, for speech, `whisper-cli` from
-[whisper.cpp](https://github.com/ggerganov/whisper.cpp).
+`ffmpeg`, `rsvg-convert` (from librsvg) for the pictures, and, for speech,
+`whisper-cli` from [whisper.cpp](https://github.com/ggerganov/whisper.cpp).
 
 ```sh
 flutter pub get
@@ -64,7 +74,7 @@ Run it again to update the host: Claude goes on with its work meanwhile, and
 the app sends on what was on its way.
 
 Without a PC, the app still works by copy and paste: you put its question into
-your own Claude chat and paste the answer back.
+your own Claude chat and paste the answer back. There are no pictures then.
 
 ## Test it
 

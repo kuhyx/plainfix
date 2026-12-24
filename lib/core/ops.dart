@@ -34,6 +34,12 @@ sealed class RepairOp {
         stepText: j.str('stepText'),
         done: j.flag('done'),
       ),
+      'have' => SetHave(
+        repairId: repairId,
+        at: at,
+        what: j.str('what'),
+        have: j.flag('have'),
+      ),
       'retry' => RetryTurn(repairId: repairId, at: at),
       'delete' => DeleteRepair(repairId: repairId, at: at),
       final other => throw FormatException('unknown op "$other"'),
@@ -182,14 +188,47 @@ class SetTick extends RepairOp {
       _json('tick', {'step': step, 'stepText': stepText, 'done': done});
 }
 
-/// Asks Claude again after a failed turn.
+/// Notes whether the user has a thing the guide needs.
+class SetHave extends RepairOp {
+  const SetHave({
+    required super.repairId,
+    required super.at,
+    required this.what,
+    required this.have,
+  });
+
+  /// The thing's [Part.what].
+  final String what;
+  final bool have;
+
+  @override
+  Repair? apply(Repair? repair) {
+    if (repair == null || repair.have.contains(what) == have) return repair;
+    final all = {...repair.have};
+    return repair.copyWith(
+      updatedAt: at,
+      have: have ? (all..add(what)) : (all..remove(what)),
+    );
+  }
+
+  @override
+  Json toJson() => _json('have', {'what': what, 'have': have});
+}
+
+/// Asks Claude again after a failed turn, or after pictures that failed.
 class RetryTurn extends RepairOp {
   const RetryTurn({required super.repairId, required super.at});
 
   @override
-  Repair? apply(Repair? repair) => repair?.status == Status.failed
-      ? repair!.copyWith(updatedAt: at, status: Status.thinking, error: '')
-      : repair;
+  Repair? apply(Repair? repair) {
+    if (repair == null) return null;
+    if (repair.status == Status.failed) {
+      return repair.copyWith(updatedAt: at, status: Status.thinking, error: '');
+    }
+    return repair.pictureError.isEmpty
+        ? repair
+        : repair.copyWith(updatedAt: at, pictureError: '');
+  }
 
   @override
   Json toJson() => _json('retry');

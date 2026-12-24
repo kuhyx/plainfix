@@ -21,6 +21,7 @@
   (DOCS-third-party.md).
 - `lib/host/` + `bin/plainfix_host.dart`: the server on the PC. It runs the
   signed-in `claude` program and turns video and sound into pictures and text.
+  `step_drawer.dart` has Claude draw the steps, next to its turns in the talk.
 - `lib/app/`: the screens and the two ways to reach Claude: the linked PC, or
   copy and paste (the only way in the browser version, `SITE_APP=true`).
 

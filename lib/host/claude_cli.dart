@@ -25,6 +25,7 @@ class ClaudeCli {
     this.executable = 'claude',
     this.model = defaultModel,
     this.effort = defaultEffort,
+    this.web = true,
     this.timeout = const Duration(minutes: 40),
     Map<String, String>? environment,
   }) : environment = planEnvironment(environment ?? Platform.environment);
@@ -36,6 +37,9 @@ class ClaudeCli {
   final String executable;
   final String model;
   final String effort;
+
+  /// Whether it may search and read the web.
+  final bool web;
   final Duration timeout;
   final Map<String, String> environment;
 
@@ -47,9 +51,11 @@ class ClaudeCli {
           !(key.startsWith('ANTHROPIC_') || key.startsWith('CLAUDE')))
         key: value,
   };
+  static const _webTools = ['WebSearch', 'WebFetch'];
   static const _keep = {'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'};
 
-  /// It may look at the files in its own folder and at the web; nothing else.
+  /// It may look at the files in its own folder and, with [web], at the web;
+  /// nothing else.
   List<String> get arguments => [
     '-p',
     '--output-format',
@@ -67,11 +73,10 @@ class ClaudeCli {
     '--permission-mode',
     'dontAsk',
     '--tools',
-    'Read,WebSearch,WebFetch',
+    ['Read', if (web) ..._webTools].join(','),
     '--allowedTools',
     'Read(./**)',
-    'WebSearch',
-    'WebFetch',
+    if (web) ..._webTools,
     '--setting-sources',
     '',
     '--strict-mcp-config',
