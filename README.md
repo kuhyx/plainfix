@@ -69,7 +69,7 @@ your own Claude chat and paste the answer back.
 flutter test --coverage && scripts/check_coverage.sh
 ```
 
-Every line of `lib/` is tested, and CI fails on one that is not.
+Every line of `lib/` is tested, and the night run fails on one that is not.
 
 ## License
 

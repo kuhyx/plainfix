@@ -2,6 +2,7 @@
 
 - run: `flutter run`
 - test: `flutter test --reporter=compact`
+- nightly: `scripts/nightly.sh`
 - test-changed: `scripts/test_changed.sh`
 - lint: `flutter analyze`
 - coverage: `flutter test --coverage --reporter=compact && scripts/check_coverage.sh`
@@ -25,7 +26,7 @@
 
 ## Project rules
 
-- 100% of the lines in `lib/` are tested; CI fails on one that is not.
+- 100% of the lines in `lib/` are tested; the night run fails on one that is not.
 - Claude is used through the plan, never the API: the host drops
   `ANTHROPIC_API_KEY` from what it passes on.
 - The word rules are checked in code. A guide that breaks one goes back to
