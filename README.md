@@ -44,10 +44,21 @@ dart run bin/plainfix_host.dart --lan # prints an address and a code
 flutter run                           # the app, on a phone or on the PC
 ```
 
-In the app, open "Your PC" and type the address and the code. The phone must be
-on the same network as the PC. With the phone on a USB cable no network is
-needed: run `adb reverse tcp:8790 tcp:8790` (again after each unplug) and type
-`127.0.0.1` as the address. The host needs no other setup; `--help` lists the model, the effort and the port.
+In the app, open "Your PC" and type the address and the code. The host needs no
+other setup; `--help` lists the model, the effort and the port. The phone
+reaches it in one of three ways:
+
+- **Same network:** type the address the host prints.
+- **USB cable:** run `adb reverse tcp:8790 tcp:8790` (again after each unplug)
+  and type `127.0.0.1`.
+- **From anywhere:** put a web server with HTTPS in front of the host and type
+  its name. With [Caddy](https://caddyserver.com) that is
+  `pc.example.org { reverse_proxy 127.0.0.1:8790 }`. The host answers nothing
+  without the code.
+
+To keep the host running, also after a restart of the PC, run
+`scripts/install_host.sh` (Linux with systemd). It lets in only this PC, so use
+it with the cable or with HTTPS.
 
 Without a PC, the app still works by copy and paste: you put its question into
 your own Claude chat and paste the answer back.

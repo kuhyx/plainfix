@@ -62,7 +62,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Text(
                 'Claude runs on your PC, on your own Claude plan. Start '
                 'plainfix_host there. It shows an address and a code. Your PC '
-                'and this device must be on the same network.',
+                'and this device must be on the same network, unless your PC '
+                'has an address on the web.',
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(

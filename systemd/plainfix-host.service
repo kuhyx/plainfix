@@ -1,0 +1,14 @@
+# Installed by scripts/install_host.sh -- edit the repo copy, then run it again.
+[Unit]
+Description=plainfix host: Claude writes repair guides for the Plainfix app (loopback :8790)
+Documentation=https://github.com/kuhyx/plainfix
+
+[Service]
+ExecStart=%h/.local/share/plainfix/host/bin/plainfix_host
+# "claude" is often in ~/.local/bin, where systemd does not look.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

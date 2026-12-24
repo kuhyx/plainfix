@@ -8,6 +8,8 @@
 - coverage-gaps: `coverage-gaps coverage/lcov.info`
 - build-apk: `scripts/build_apk.sh prep`, then `dart`, `kotlin`, `assemble` (one call each)
 - deploy: `~/.claude/scripts/phone_deploy.sh . --release`
+- deploy-host: `scripts/install_host.sh` (after a change to the host or
+  `lib/core/`, `lib/rules/`)
 
 ## Layout
 

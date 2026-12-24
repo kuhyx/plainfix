@@ -11,6 +11,10 @@ void main() {
     expect(url('192.168.1.5'), 'http://192.168.1.5:8790');
     expect(url(' 192.168.1.5:9000/ '), 'http://192.168.1.5:9000');
     expect(url('https://pc.example/x'), 'https://pc.example');
+    expect(url('PC.example.org'), 'https://pc.example.org');
+    expect(url('pc.example.org:9000'), 'http://pc.example.org:9000');
+    expect(url('http://pc.example.org'), 'http://pc.example.org:8790');
+    expect(url('pc.local'), 'http://pc.local:8790');
     expect(url(''), isNull);
     expect(url('http://[bad'), isNull);
     expect(HostAddress.parse('pc', ' '), isNull);
@@ -40,6 +44,15 @@ void main() {
       answering(400, 'too big').putMedia('repair-1', 'a.jpg', Uint8List(1)),
       throwsA(isA<Refused>().having((e) => '$e', 'text', 'too big')),
     );
+  });
+
+  test('an address that means this device says when it works', () async {
+    Future<Object?> why(String url) => HostClient(
+      HostAddress(Uri.parse(url), 'c'),
+      MockClient((_) async => throw http.ClientException('no route')),
+    ).state().then<Object?>((_) => null, onError: (Object e) => '$e');
+    expect(await why('http://127.0.0.1:8790'), contains('USB cable'));
+    expect(await why('http://pc:8790'), 'Your PC does not answer.');
   });
 
   test('a file the PC does not have is null', () async {

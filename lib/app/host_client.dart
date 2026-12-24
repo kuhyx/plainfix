@@ -16,11 +16,22 @@ class HostAddress {
 
   static const defaultPort = 8790;
 
-  /// What the user typed, made whole: "192.168.1.5" is enough.
+  /// A name the whole web knows: no IP address, no name of a home network.
+  static final _webName = RegExp(
+    r'\.(?!(local|lan|home|internal|arpa)$)[a-z][a-z0-9-]*$',
+  );
+
+  /// What the user typed, made whole: "192.168.1.5" or "pc.example.org" is
+  /// enough. The code must not cross the web in the clear, so a web name with
+  /// no port gets https.
   static HostAddress? parse(String address, String code) {
     final text = address.trim();
-    final uri = Uri.tryParse(text.contains('://') ? text : 'http://$text');
+    final bare = !text.contains('://');
+    var uri = Uri.tryParse(bare ? 'http://$text' : text);
     if (uri == null || uri.host.isEmpty || code.trim().isEmpty) return null;
+    if (bare && !uri.hasPort && _webName.hasMatch(uri.host)) {
+      uri = uri.replace(scheme: 'https');
+    }
     final url = uri.hasPort || uri.scheme == 'https'
         ? uri
         : uri.replace(port: defaultPort);
@@ -29,6 +40,9 @@ class HostAddress {
 
   final Uri url;
   final String code;
+
+  /// Whether [url] means the device the app runs on.
+  bool get isThisDevice => const {'127.0.0.1', 'localhost'}.contains(url.host);
 
   Json toJson() => {'url': '$url', 'code': code};
 }
@@ -79,7 +93,12 @@ class HostClient {
       response = await http.Response.fromStream(await _http.send(request))
           .timeout(timeout);
     } on Exception {
-      throw const HostTrouble('Your PC does not answer.');
+      throw HostTrouble(
+        address.isThisDevice
+            ? 'Your PC does not answer. The address ${address.url.host} works '
+                  'only on the PC itself or over a USB cable.'
+            : 'Your PC does not answer.',
+      );
     }
     return switch (response.statusCode) {
       200 || 404 => response,
