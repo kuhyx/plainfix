@@ -13,27 +13,27 @@ sealed class RepairOp {
     final at = DateTime.parse(j.str('at'));
     return switch (j['op']) {
       'create' => CreateRepair(
-          repairId: repairId,
-          at: at,
-          device: Device.fromJson((j['device']! as Map).cast()),
-          text: j.optStr('text'),
-          media: j.objects('media', Media.fromJson),
-        ),
+        repairId: repairId,
+        at: at,
+        device: Device.fromJson((j['device']! as Map).cast()),
+        text: j.optStr('text'),
+        media: j.objects('media', Media.fromJson),
+      ),
       'send' => SendMessage(
-          repairId: repairId,
-          at: at,
-          messageId: j.str('messageId'),
-          text: j.optStr('text'),
-          media: j.objects('media', Media.fromJson),
-          step: j.optInt('step'),
-        ),
+        repairId: repairId,
+        at: at,
+        messageId: j.str('messageId'),
+        text: j.optStr('text'),
+        media: j.objects('media', Media.fromJson),
+        step: j.optInt('step'),
+      ),
       'tick' => SetTick(
-          repairId: repairId,
-          at: at,
-          step: j.optInt('step')!,
-          stepText: j.str('stepText'),
-          done: j.flag('done'),
-        ),
+        repairId: repairId,
+        at: at,
+        step: j.optInt('step')!,
+        stepText: j.str('stepText'),
+        done: j.flag('done'),
+      ),
       'retry' => RetryTurn(repairId: repairId, at: at),
       'delete' => DeleteRepair(repairId: repairId, at: at),
       final other => throw FormatException('unknown op "$other"'),
@@ -51,8 +51,12 @@ sealed class RepairOp {
 
   Json toJson();
 
-  Json _json(String op, [Json more = const {}]) =>
-      {'op': op, 'repairId': repairId, 'at': at.toIso8601String(), ...more};
+  Json _json(String op, [Json more = const {}]) => {
+    'op': op,
+    'repairId': repairId,
+    'at': at.toIso8601String(),
+    ...more,
+  };
 }
 
 class CreateRepair extends RepairOp {
@@ -78,16 +82,22 @@ class CreateRepair extends RepairOp {
         updatedAt: at,
         device: device,
         messages: [
-          Message(id: 'first', fromUser: true, at: at, text: text, media: media),
+          Message(
+            id: 'first',
+            fromUser: true,
+            at: at,
+            text: text,
+            media: media,
+          ),
         ],
       );
 
   @override
   Json toJson() => _json('create', {
-        'device': device.toJson(),
-        'text': text,
-        'media': [for (final m in media) m.toJson()],
-      });
+    'device': device.toJson(),
+    'text': text,
+    'media': [for (final m in media) m.toJson()],
+  });
 }
 
 class SendMessage extends RepairOp {
@@ -131,11 +141,11 @@ class SendMessage extends RepairOp {
 
   @override
   Json toJson() => _json('send', {
-        'messageId': messageId,
-        'text': text,
-        'media': [for (final m in media) m.toJson()],
-        'step': step,
-      });
+    'messageId': messageId,
+    'text': text,
+    'media': [for (final m in media) m.toJson()],
+    'step': step,
+  });
 }
 
 class SetTick extends RepairOp {

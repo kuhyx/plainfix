@@ -16,8 +16,8 @@ const defaultPort = 8790;
 
 /// Where the host keeps repairs, the pair code and the speech model.
 Directory dataFolder(Map<String, String> environment) => Directory(
-      '${environment['XDG_DATA_HOME'] ?? '${environment['HOME']}/.local/share'}/plainfix',
-    );
+  '${environment['XDG_DATA_HOME'] ?? '${environment['HOME']}/.local/share'}/plainfix',
+);
 
 /// The pair code in [data]; made on the first start, readable by the user only.
 String pairCode(Directory data) {
@@ -28,7 +28,8 @@ String pairCode(Directory data) {
   final random = Random.secure();
   final code = [
     for (var g = 0; g < 4; g++)
-      [for (var i = 0; i < 4; i++) letters[random.nextInt(letters.length)]].join(),
+      [for (var i = 0; i < 4; i++) letters[random.nextInt(letters.length)]]
+          .join(),
   ].join('-');
   file.createSync();
   Process.runSync('chmod', ['600', file.path]);
@@ -46,9 +47,17 @@ Future<HttpServer?> runHost(
   final env = environment ?? Platform.environment;
   final parser = ArgParser()
     ..addOption('port', defaultsTo: '$defaultPort')
-    ..addFlag('lan', negatable: false, help: 'Let your phone in, not only this PC.')
+    ..addFlag(
+      'lan',
+      negatable: false,
+      help: 'Let your phone in, not only this PC.',
+    )
     ..addOption('model', defaultsTo: 'opus', help: 'The Claude model.')
-    ..addOption('effort', defaultsTo: 'high', help: 'low, medium, high, xhigh, max.')
+    ..addOption(
+      'effort',
+      defaultsTo: 'high',
+      help: 'low, medium, high, xhigh, max.',
+    )
     ..addOption('data', defaultsTo: dataFolder(env).path)
     ..addFlag('help', negatable: false);
   final ArgResults options;
@@ -67,7 +76,8 @@ Future<HttpServer?> runHost(
   final code = pairCode(data);
   final host = RepairHost(
     store: RepairStore(Directory('${data.path}/repairs')),
-    ask: ask ??
+    ask:
+        ask ??
         ClaudeCli(
           systemPrompt: systemPrompt,
           model: options.option('model')!,
@@ -78,10 +88,10 @@ Future<HttpServer?> runHost(
     rules: PlainRules(plainWords),
   )..resume();
   final lan = options.flag('lan');
-  final server = await HostServer(host, code: code).listen(
-    lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4,
-    port,
-  );
+  final server = await HostServer(
+    host,
+    code: code,
+  ).listen(lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, port);
   say('plainfix host is up. In the app, type one address and the code.');
   say('  http://127.0.0.1:${server.port}');
   if (lan) {

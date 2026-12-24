@@ -55,10 +55,10 @@ class Device {
   const Device({this.name = '', this.serial = '', this.more = ''});
 
   factory Device.fromJson(Json j) => Device(
-        name: j.optStr('name'),
-        serial: j.optStr('serial'),
-        more: j.optStr('more'),
-      );
+    name: j.optStr('name'),
+    serial: j.optStr('serial'),
+    more: j.optStr('more'),
+  );
 
   final String name;
   final String serial;
@@ -99,15 +99,15 @@ class Message {
   });
 
   factory Message.fromJson(Json j) => Message(
-        id: j.str('id'),
-        fromUser: j.flag('fromUser'),
-        at: DateTime.parse(j.str('at')),
-        text: j.optStr('text'),
-        media: j.objects('media', Media.fromJson),
-        questions: j.objects('questions', Question.fromJson),
-        step: j.optInt('step'),
-        verdict: j['verdict'] == null ? null : j.oneOf('verdict', Verdict.values),
-      );
+    id: j.str('id'),
+    fromUser: j.flag('fromUser'),
+    at: DateTime.parse(j.str('at')),
+    text: j.optStr('text'),
+    media: j.objects('media', Media.fromJson),
+    questions: j.objects('questions', Question.fromJson),
+    step: j.optInt('step'),
+    verdict: j['verdict'] == null ? null : j.oneOf('verdict', Verdict.values),
+  );
 
   final String id;
   final bool fromUser;
@@ -121,15 +121,15 @@ class Message {
   final Verdict? verdict;
 
   Json toJson() => {
-        'id': id,
-        'fromUser': fromUser,
-        'at': at.toIso8601String(),
-        'text': text,
-        'media': [for (final m in media) m.toJson()],
-        'questions': [for (final q in questions) q.toJson()],
-        'step': step,
-        'verdict': verdict?.name,
-      };
+    'id': id,
+    'fromUser': fromUser,
+    'at': at.toIso8601String(),
+    'text': text,
+    'media': [for (final m in media) m.toJson()],
+    'questions': [for (final q in questions) q.toJson()],
+    'step': step,
+    'verdict': verdict?.name,
+  };
 }
 
 /// thinking: it is Claude's turn. asking: Claude needs more. ready: there is
@@ -151,19 +151,19 @@ class Repair {
   });
 
   factory Repair.fromJson(Json j) => Repair(
-        id: j.str('id'),
-        createdAt: DateTime.parse(j.str('createdAt')),
-        updatedAt: DateTime.parse(j.str('updatedAt')),
-        device: Device.fromJson((j['device']! as Map).cast()),
-        status: j.oneOf('status', Status.values),
-        messages: j.objects('messages', Message.fromJson),
-        guide: j['guide'] == null
-            ? null
-            : Guide.fromJson((j['guide']! as Map).cast()),
-        ticks: j.items('ticks').cast<int>().toSet(),
-        notes: j.optStr('notes'),
-        error: j.optStr('error'),
-      );
+    id: j.str('id'),
+    createdAt: DateTime.parse(j.str('createdAt')),
+    updatedAt: DateTime.parse(j.str('updatedAt')),
+    device: Device.fromJson((j['device']! as Map).cast()),
+    status: j.oneOf('status', Status.values),
+    messages: j.objects('messages', Message.fromJson),
+    guide: j['guide'] == null
+        ? null
+        : Guide.fromJson((j['guide']! as Map).cast()),
+    ticks: j.items('ticks').cast<int>().toSet(),
+    notes: j.optStr('notes'),
+    error: j.optStr('error'),
+  );
 
   final String id;
   final DateTime createdAt;
@@ -184,8 +184,12 @@ class Repair {
 
   String get title {
     final said = messages.isEmpty ? '' : messages.first.text;
-    return [guide?.title ?? '', device.name, said, 'New repair']
-        .firstWhere((t) => t.isNotEmpty);
+    return [
+      guide?.title ?? '',
+      device.name,
+      said,
+      'New repair',
+    ].firstWhere((t) => t.isNotEmpty);
   }
 
   bool get isDone => guide != null && ticks.length == guide!.steps.length;
@@ -210,30 +214,29 @@ class Repair {
     Set<int>? ticks,
     String? notes,
     String? error,
-  }) =>
-      Repair(
-        id: id,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        device: device,
-        status: status ?? this.status,
-        messages: messages ?? this.messages,
-        guide: guide ?? this.guide,
-        ticks: ticks ?? this.ticks,
-        notes: notes ?? this.notes,
-        error: error ?? this.error,
-      );
+  }) => Repair(
+    id: id,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    device: device,
+    status: status ?? this.status,
+    messages: messages ?? this.messages,
+    guide: guide ?? this.guide,
+    ticks: ticks ?? this.ticks,
+    notes: notes ?? this.notes,
+    error: error ?? this.error,
+  );
 
   Json toJson() => {
-        'id': id,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-        'device': device.toJson(),
-        'status': status.name,
-        'messages': [for (final m in messages) m.toJson()],
-        'guide': guide?.toJson(),
-        'ticks': ticks.toList()..sort(),
-        'notes': notes,
-        'error': error,
-      };
+    'id': id,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+    'device': device.toJson(),
+    'status': status.name,
+    'messages': [for (final m in messages) m.toJson()],
+    'guide': guide?.toJson(),
+    'ticks': ticks.toList()..sort(),
+    'notes': notes,
+    'error': error,
+  };
 }

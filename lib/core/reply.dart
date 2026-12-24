@@ -20,9 +20,11 @@ sealed class Reply {
         return AskReply(j.optStr('message'), questions, notes: notes);
       case 'guide':
         return GuideReply(
-          Guide.fromJson(j['guide'] is Map
-              ? (j['guide']! as Map).cast()
-              : throw const FormatException('"guide" must be an object')),
+          Guide.fromJson(
+            j['guide'] is Map
+                ? (j['guide']! as Map).cast()
+                : throw const FormatException('"guide" must be an object'),
+          ),
           message: j.optStr('message'),
           notes: notes,
         );
@@ -59,28 +61,27 @@ sealed class Reply {
     Set<int>? ticks,
     Verdict? verdict,
     int? step,
-  }) =>
-      repair.copyWith(
-        updatedAt: at,
-        status: status ?? (repair.guide == null ? Status.asking : Status.ready),
-        error: '',
-        guide: guide,
-        ticks: ticks,
-        notes: notes.isEmpty ? null : notes,
-        messages: [
-          ...repair.messages,
-          if (text.isNotEmpty || questions.isNotEmpty)
-            Message(
-              id: 'claude-${repair.messages.length}',
-              fromUser: false,
-              at: at,
-              text: text,
-              questions: questions,
-              verdict: verdict,
-              step: step,
-            ),
-        ],
-      );
+  }) => repair.copyWith(
+    updatedAt: at,
+    status: status ?? (repair.guide == null ? Status.asking : Status.ready),
+    error: '',
+    guide: guide,
+    ticks: ticks,
+    notes: notes.isEmpty ? null : notes,
+    messages: [
+      ...repair.messages,
+      if (text.isNotEmpty || questions.isNotEmpty)
+        Message(
+          id: 'claude-${repair.messages.length}',
+          fromUser: false,
+          at: at,
+          text: text,
+          questions: questions,
+          verdict: verdict,
+          step: step,
+        ),
+    ],
+  );
 }
 
 /// Claude needs to know more first.
@@ -92,12 +93,12 @@ class AskReply extends Reply {
 
   @override
   Repair applyTo(Repair repair, DateTime at) => _say(
-        repair,
-        at,
-        message,
-        questions: questions,
-        status: repair.guide == null ? Status.asking : Status.ready,
-      );
+    repair,
+    at,
+    message,
+    questions: questions,
+    status: repair.guide == null ? Status.asking : Status.ready,
+  );
 }
 
 class GuideReply extends Reply {
@@ -175,11 +176,11 @@ class TalkReply extends Reply {
 
   @override
   Repair applyTo(Repair repair, DateTime at) => _say(
-        repair,
-        at,
-        message,
-        step: repair.messages.lastWhere((m) => m.fromUser).step,
-      );
+    repair,
+    at,
+    message,
+    step: repair.messages.lastWhere((m) => m.fromUser).step,
+  );
 }
 
 /// A judged reply: [reply] when it could be read, and what is wrong with it.

@@ -7,8 +7,8 @@ class PlainfixApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'plainfix',
-        theme: ThemeData(colorSchemeSeed: Colors.teal),
-        home: const Scaffold(body: Center(child: Text('What broke?'))),
-      );
+    title: 'plainfix',
+    theme: ThemeData(colorSchemeSeed: Colors.teal),
+    home: const Scaffold(body: Center(child: Text('What broke?'))),
+  );
 }

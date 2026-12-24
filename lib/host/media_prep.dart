@@ -110,10 +110,16 @@ class MediaPrep {
     final model = speechModel;
     final speech = model == null || !model.existsSync()
         ? null
-        : await _output(
-            'whisper-cli',
-            ['-m', model.path, '-f', wav, '-l', 'auto', '-nt', '-np'],
-          );
+        : await _output('whisper-cli', [
+            '-m',
+            model.path,
+            '-f',
+            wav,
+            '-l',
+            'auto',
+            '-nt',
+            '-np',
+          ]);
     return [
       name,
       if (plotted) 'as a picture: read $plot',

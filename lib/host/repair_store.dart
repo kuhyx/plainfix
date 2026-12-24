@@ -25,10 +25,10 @@ class RepairStore {
 
   /// All repairs, newest first.
   List<Repair> all() => [
-        if (root.existsSync())
-          for (final d in root.listSync().whereType<Directory>())
-            ?read(d.uri.pathSegments.lastWhere((s) => s.isNotEmpty)),
-      ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    if (root.existsSync())
+      for (final d in root.listSync().whereType<Directory>())
+        ?read(d.uri.pathSegments.lastWhere((s) => s.isNotEmpty)),
+  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
   /// Swaps the file in one move, so a crash never leaves half of it.
   void write(Repair repair) {

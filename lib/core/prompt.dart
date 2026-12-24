@@ -124,7 +124,8 @@ String _task(Repair repair) {
 }
 
 /// Sends a broken reply back with exactly what is wrong.
-String fixPrompt(String lastReply, List<String> problems) => '''
+String fixPrompt(String lastReply, List<String> problems) =>
+    '''
 Your last reply breaks these rules:
 ${problems.map((p) => '- $p').join('\n')}
 

@@ -33,6 +33,7 @@ class HostServer {
     } on FormatException catch (e) {
       response
         ..statusCode = HttpStatus.badRequest
+        ..headers.contentType = ContentType('text', 'plain', charset: 'utf-8')
         ..write(e.message);
     } on Exception catch (e) {
       stderr.writeln('${request.method} ${request.uri.path}: $e');
@@ -75,8 +76,10 @@ class HostServer {
     }
   }
 
-  Map<String, Object?> _view(Repair r) =>
-      {...r.toJson(), 'progress': host.progress(r.id)};
+  Map<String, Object?> _view(Repair r) => {
+    ...r.toJson(),
+    'progress': host.progress(r.id),
+  };
 
   void _json(HttpRequest request, Object? body) => request.response
     ..headers.contentType = ContentType.json

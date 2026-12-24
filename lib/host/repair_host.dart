@@ -88,10 +88,10 @@ class RepairHost {
         change = (latest) => reply.applyTo(latest, now().toUtc());
       } on Exception catch (e) {
         change = (latest) => latest.copyWith(
-              updatedAt: now().toUtc(),
-              status: Status.failed,
-              error: '$e',
-            );
+          updatedAt: now().toUtc(),
+          status: Status.failed,
+          error: '$e',
+        );
       }
       // The user may have ticked, written or deleted while Claude worked.
       final latest = store.read(id);
@@ -100,7 +100,10 @@ class RepairHost {
       final newer = latest.userMessages > repair.userMessages;
       store.write(
         newer && after.status != Status.failed
-            ? after.copyWith(updatedAt: after.updatedAt, status: Status.thinking)
+            ? after.copyWith(
+                updatedAt: after.updatedAt,
+                status: Status.thinking,
+              )
             : after,
       );
     }
@@ -121,7 +124,7 @@ class RepairHost {
       describe: (m) => told[m.id]!,
       today: now(),
     );
-    for (var round = 0;; round++) {
+    for (var round = 0; ; round++) {
       final text = await ask(prompt, folder: folder, onProgress: doing);
       final judged = judge(text, rules);
       final reply = judged.reply;

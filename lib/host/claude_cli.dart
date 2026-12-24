@@ -46,29 +46,39 @@ class ClaudeCli {
   /// [all] without what would bill an API key, send the turn elsewhere, or tie
   /// it to a Claude session this program was started from.
   static Map<String, String> planEnvironment(Map<String, String> all) => {
-        for (final MapEntry(:key, :value) in all.entries)
-          if (_keep.contains(key) ||
-              !(key.startsWith('ANTHROPIC_') || key.startsWith('CLAUDE')))
-            key: value,
-      };
+    for (final MapEntry(:key, :value) in all.entries)
+      if (_keep.contains(key) ||
+          !(key.startsWith('ANTHROPIC_') || key.startsWith('CLAUDE')))
+        key: value,
+  };
   static const _keep = {'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'};
 
   /// It may look at the files in its own folder and at the web; nothing else.
   List<String> get arguments => [
-        '-p',
-        '--output-format', 'stream-json',
-        '--verbose',
-        '--model', model,
-        '--effort', effort,
-        '--permission-mode', 'dontAsk',
-        '--tools', 'Read,WebSearch,WebFetch',
-        '--allowedTools', 'Read(./**)', 'WebSearch', 'WebFetch',
-        '--setting-sources', '',
-        '--strict-mcp-config',
-        '--disable-slash-commands',
-        '--no-session-persistence',
-        '--system-prompt', systemPrompt,
-      ];
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--model',
+    model,
+    '--effort',
+    effort,
+    '--permission-mode',
+    'dontAsk',
+    '--tools',
+    'Read,WebSearch,WebFetch',
+    '--allowedTools',
+    'Read(./**)',
+    'WebSearch',
+    'WebFetch',
+    '--setting-sources',
+    '',
+    '--strict-mcp-config',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--system-prompt',
+    systemPrompt,
+  ];
 
   /// Claude's answer to [prompt], reading files under [folder]. [onProgress]
   /// hears what it is doing.
@@ -103,9 +113,10 @@ class ClaudeCli {
       // A program that ends before it reads its input breaks the pipe; its
       // exit code tells the story.
       await process.stdin.close().catchError((Object _) {});
-      await for (final line in process.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
+      await for (final line
+          in process.stdout
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
         turn.read(line);
         if (turn.failure != null) process.kill(ProcessSignal.sigkill);
       }
@@ -116,7 +127,8 @@ class ClaudeCli {
       if (answer != null) return answer;
       throw ClaudeFailure(
         'Claude ended with code $code and no answer. '
-        '${said.isEmpty ? '' : _cut(said, 300)}'.trim(),
+                '${said.isEmpty ? '' : _cut(said, 300)}'
+            .trim(),
       );
     } finally {
       timer.cancel();
@@ -145,13 +157,16 @@ class _Turn {
       case 'system' when e['subtype'] == 'init':
         final key = e['apiKeySource'] ?? 'none';
         if (key != 'none') {
-          failure = 'Claude would bill an API key ($key), not your plan. '
+          failure =
+              'Claude would bill an API key ($key), not your plan. '
               'Run "claude" and sign in with your plan.';
         }
       case 'rate_limit_event':
-        final info = (e['rate_limit_info'] as Map? ?? {}).cast<String, Object?>();
+        final info = (e['rate_limit_info'] as Map? ?? {})
+            .cast<String, Object?>();
         if (info.flag('isUsingOverage')) {
-          failure = 'Your plan is used up and Claude would bill extra. Stopped.';
+          failure =
+              'Your plan is used up and Claude would bill extra. Stopped.';
         } else if (info['status'] == 'rejected') {
           failure = 'Your plan is used up${_until(info['resetsAt'])}.';
         }
@@ -166,7 +181,8 @@ class _Turn {
       case 'result':
         final text = e['result'];
         if (e['is_error'] == true || text is! String) {
-          failure ??= 'Claude could not finish: ${_cut('${text ?? e['subtype']}', 300)}';
+          failure ??=
+              'Claude could not finish: ${_cut('${text ?? e['subtype']}', 300)}';
         } else {
           answer = text;
         }

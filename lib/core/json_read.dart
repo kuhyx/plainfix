@@ -42,12 +42,13 @@ extension JsonRead on Json {
   }
 
   List<T> objects<T>(String key, T Function(Json) read) => [
-        for (final v in items(key))
-          v is Map ? read(v.cast<String, Object?>()) : _bad(key, 'a list of objects'),
-      ];
+    for (final v in items(key))
+      v is Map
+          ? read(v.cast<String, Object?>())
+          : _bad(key, 'a list of objects'),
+  ];
 
   List<String> strings(String key) => [
-        for (final v in items(key))
-          v is String ? v : _bad(key, 'a list of texts'),
-      ];
+    for (final v in items(key)) v is String ? v : _bad(key, 'a list of texts'),
+  ];
 }

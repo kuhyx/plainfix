@@ -28,14 +28,13 @@ Guide goodGuide({
       seen: true,
     ),
   ],
-}) =>
-    Guide(
-      title: title,
-      cause: cause,
-      sureness: Sureness.likely,
-      dangers: const [Danger.battery],
-      steps: steps,
-      glossary: glossary,
-      parts: parts,
-      sources: const [Source('Service guide', 'https://example.com/guide')],
-    );
+}) => Guide(
+  title: title,
+  cause: cause,
+  sureness: Sureness.likely,
+  dangers: const [Danger.battery],
+  steps: steps,
+  glossary: glossary,
+  parts: parts,
+  sources: const [Source('Service guide', 'https://example.com/guide')],
+);

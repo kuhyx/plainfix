@@ -8,21 +8,30 @@ import '../guides.dart';
 void main() {
   List<String> run(Guide guide) =>
       PlainRules(plainWords).check(guide).map((b) => '$b').toList();
-  List<String> meanings(List<GlossaryEntry> more) => run(goodGuide(glossary: [
-        const GlossaryEntry('battery', 'It holds charge.'),
-        ...more,
-      ]));
+  List<String> meanings(List<GlossaryEntry> more) => run(
+    goodGuide(
+      glossary: [const GlossaryEntry('battery', 'It holds charge.'), ...more],
+    ),
+  );
 
   test('the word list holds short common words only', () {
-    expect(plainWords, containsAll(['you', 'screw', 'plugged', 'wire', "don't"]));
+    expect(
+      plainWords,
+      containsAll(['you', 'screw', 'plugged', 'wire', "don't"]),
+    );
     for (final hard in ['battery', 'hinge', "isn't", 'remove', 'b', '']) {
       expect(plainWords, isNot(contains(hard)));
     }
   });
 
   test('words: codes and lone letters are names, curly quotes are fine', () {
-    expect(wordsOf('Don\u2019t turn 2 T5 in port C, \u015bruba 837846-001'),
-        ["don't", 'turn', 'in', 'port', '\u015bruba']);
+    expect(wordsOf('Don\u2019t turn 2 T5 in port C, \u015bruba 837846-001'), [
+      "don't",
+      'turn',
+      'in',
+      'port',
+      '\u015bruba',
+    ]);
   });
 
   test('a guide that keeps the rules passes', () {
@@ -52,16 +61,16 @@ void main() {
       expect(shapeProblem(key, subjects: {'you'}), value, reason: key);
     }
     expect(shapeProblem('The port is bent.'), isNull);
-    expect(
-      run(goodGuide(cause: 'The port, bent.')),
-      ['cause: "The port, bent." must do one thing: no comma'],
-    );
+    expect(run(goodGuide(cause: 'The port, bent.')), [
+      'cause: "The port, bent." must do one thing: no comma',
+    ]);
   });
 
   test('a meaning may use a hard word only if that word has a meaning', () {
     const laptop = GlossaryEntry('laptop', 'It has a socket.');
-    expect(meanings([laptop]),
-        ['glossary "laptop": "socket" is hard and not in the glossary']);
+    expect(meanings([laptop]), [
+      'glossary "laptop": "socket" is hard and not in the glossary',
+    ]);
     expect(
       meanings([laptop, const GlossaryEntry('socket', 'It holds a plug.')]),
       isEmpty,
@@ -83,11 +92,17 @@ void main() {
   });
 
   test('an entry is one word, and its forms are forms of it', () {
-    expect(meanings(const [GlossaryEntry('hard drive', 'It holds your files.')]),
-        ['glossary "hard drive": must be one single word']);
+    expect(
+      meanings(const [GlossaryEntry('hard drive', 'It holds your files.')]),
+      ['glossary "hard drive": must be one single word'],
+    );
     expect(
       meanings(const [
-        GlossaryEntry('cable', 'It is a cord.', forms: ['Cables', 'ribbon', 'c']),
+        GlossaryEntry(
+          'cable',
+          'It is a cord.',
+          forms: ['Cables', 'ribbon', 'c'],
+        ),
       ]),
       [
         'glossary "cable": "ribbon" is no form of it: give it its own entry',

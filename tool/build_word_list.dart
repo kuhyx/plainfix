@@ -27,18 +27,29 @@ Set<String> oneSyllableWords(Iterable<String> cmudict) {
 }
 
 /// The [count] most used words of a "word uses" list, most used first.
-Set<String> commonWords(Iterable<String> frequency, [int count = commonCount]) =>
-    frequency
-        .map((line) => line.split(' ').first)
-        .where(_letters.hasMatch)
-        .take(count)
-        .toSet();
+Set<String> commonWords(
+  Iterable<String> frequency, [
+  int count = commonCount,
+]) => frequency
+    .map((line) => line.split(' ').first)
+    .where(_letters.hasMatch)
+    .take(count)
+    .toSet();
 
 /// Common words of one syllable, their one-syllable -s and -ed forms, and
 /// short forms such as "don't" and "it's".
 List<String> plainWords(Set<String> common, Set<String> oneSyllable) {
   const sCarriers = {
-    'it', 'that', 'what', 'who', 'he', 'she', 'here', 'there', 'let', 'where',
+    'it',
+    'that',
+    'what',
+    'who',
+    'he',
+    'she',
+    'here',
+    'there',
+    'let',
+    'where',
     'how',
   };
   bool isPlain(String w) {
@@ -48,8 +59,10 @@ List<String> plainWords(Set<String> common, Set<String> oneSyllable) {
       final base = short[1]!;
       return switch (short[2]) {
         's' => sCarriers.contains(base),
-        't' => common.contains(base) || common.contains('${base}n') ||
-            common.contains(base.replaceFirst(RegExp(r'n$'), '')),
+        't' =>
+          common.contains(base) ||
+              common.contains('${base}n') ||
+              common.contains(base.replaceFirst(RegExp(r'n$'), '')),
         _ => common.contains(base),
       };
     }

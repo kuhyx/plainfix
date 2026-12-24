@@ -9,11 +9,8 @@ enum Sureness { sure, likely, guess }
 class GlossaryEntry {
   const GlossaryEntry(this.word, this.meaning, {this.forms = const []});
 
-  factory GlossaryEntry.fromJson(Json j) => GlossaryEntry(
-        j.str('word'),
-        j.str('meaning'),
-        forms: j.strings('forms'),
-      );
+  factory GlossaryEntry.fromJson(Json j) =>
+      GlossaryEntry(j.str('word'), j.str('meaning'), forms: j.strings('forms'));
 
   final String word;
   final String meaning;
@@ -29,10 +26,10 @@ class GuideStep {
   const GuideStep(this.text, {required this.done, this.warning = ''});
 
   factory GuideStep.fromJson(Json j) => GuideStep(
-        j.str('text'),
-        done: j.str('done'),
-        warning: j.optStr('warning'),
-      );
+    j.str('text'),
+    done: j.str('done'),
+    warning: j.optStr('warning'),
+  );
 
   final String text;
 
@@ -59,17 +56,17 @@ class Part {
   });
 
   factory Part.fromJson(Json j) => Part(
-        what: j.str('what'),
-        why: j.str('why'),
-        exactName: j.str('exactName'),
-        price: j.optNum('price'),
-        currency: j.optStr('currency'),
-        shop: j.optStr('shop'),
-        url: j.optStr('url'),
-        checkedOn: j.optStr('checkedOn'),
-        seen: j.flag('seen'),
-        optional: j.flag('optional'),
-      );
+    what: j.str('what'),
+    why: j.str('why'),
+    exactName: j.str('exactName'),
+    price: j.optNum('price'),
+    currency: j.optStr('currency'),
+    shop: j.optStr('shop'),
+    url: j.optStr('url'),
+    checkedOn: j.optStr('checkedOn'),
+    seen: j.flag('seen'),
+    optional: j.flag('optional'),
+  );
 
   /// Its name in plain words.
   final String what;
@@ -94,17 +91,17 @@ class Part {
   Uri? get link => webLink(url);
 
   Json toJson() => {
-        'what': what,
-        'why': why,
-        'exactName': exactName,
-        'price': price,
-        'currency': currency,
-        'shop': shop,
-        'url': url,
-        'checkedOn': checkedOn,
-        'seen': seen,
-        'optional': optional,
-      };
+    'what': what,
+    'why': why,
+    'exactName': exactName,
+    'price': price,
+    'currency': currency,
+    'shop': shop,
+    'url': url,
+    'checkedOn': checkedOn,
+    'seen': seen,
+    'optional': optional,
+  };
 }
 
 /// A page the guide is based on.
@@ -124,7 +121,8 @@ class Source {
 /// [text] as a link that is safe to open, or null.
 Uri? webLink(String text) {
   final uri = Uri.tryParse(text);
-  final web = uri != null &&
+  final web =
+      uri != null &&
       (uri.scheme == 'https' || uri.scheme == 'http') &&
       uri.host.isNotEmpty;
   return web ? uri : null;
@@ -180,14 +178,14 @@ class Guide {
       Guide.fromJson({...toJson(), 'brokenRules': rules});
 
   Json toJson() => {
-        'title': title,
-        'cause': cause,
-        'sureness': sureness.name,
-        'dangers': [for (final d in dangers) d.name],
-        'steps': [for (final s in steps) s.toJson()],
-        'glossary': [for (final g in glossary) g.toJson()],
-        'parts': [for (final p in parts) p.toJson()],
-        'sources': [for (final s in sources) s.toJson()],
-        'brokenRules': brokenRules,
-      };
+    'title': title,
+    'cause': cause,
+    'sureness': sureness.name,
+    'dangers': [for (final d in dangers) d.name],
+    'steps': [for (final s in steps) s.toJson()],
+    'glossary': [for (final g in glossary) g.toJson()],
+    'parts': [for (final p in parts) p.toJson()],
+    'sources': [for (final s in sources) s.toJson()],
+    'brokenRules': brokenRules,
+  };
 }

@@ -19,22 +19,57 @@ final _digit = RegExp(r'\p{N}', unicode: true);
 Iterable<String> wordsOf(String text) => _word
     .allMatches(text.toLowerCase().replaceAll('\u2019', "'"))
     .map((m) => m[0]!)
-    .where((w) => !_digit.hasMatch(w) && (w.length > 1 || w == 'a' || w == 'i'));
+    .where(
+      (w) => !_digit.hasMatch(w) && (w.length > 1 || w == 'a' || w == 'i'),
+    );
 
 /// Longest step, in words.
 const maxStepWords = 12;
 
 /// Words that glue two thoughts into one sentence.
 const _joiners = {
-  'and', 'or', 'but', 'then', 'while', 'when', 'if', 'so', 'since', 'once',
-  'as', 'though', 'till',
+  'and',
+  'or',
+  'but',
+  'then',
+  'while',
+  'when',
+  'if',
+  'so',
+  'since',
+  'once',
+  'as',
+  'though',
+  'till',
 };
 
 /// Words that cannot be the verb straight after "You".
 const _notVerbs = {
-  'the', 'a', 'an', 'now', 'first', 'next', 'just', 'to', 'with', 'in', 'on',
-  'your', 'must', 'should', 'can', 'will', 'may', 'might', 'could', 'would',
-  'need', 'want', 'try', 'start', 'not',
+  'the',
+  'a',
+  'an',
+  'now',
+  'first',
+  'next',
+  'just',
+  'to',
+  'with',
+  'in',
+  'on',
+  'your',
+  'must',
+  'should',
+  'can',
+  'will',
+  'may',
+  'might',
+  'could',
+  'would',
+  'need',
+  'want',
+  'try',
+  'start',
+  'not',
 };
 
 /// What keeps [text] from being one short subject-verb-object sentence, or
@@ -112,7 +147,10 @@ class PlainRules {
     }
 
     bool reaches(GlossaryEntry from, GlossaryEntry goal, Set<String> seen) =>
-        hard(from.meaning).map((w) => entryOf[w]).nonNulls.any(
+        hard(from.meaning)
+            .map((w) => entryOf[w])
+            .nonNulls
+            .any(
               (next) =>
                   identical(next, goal) ||
                   (seen.add(next.word) && reaches(next, goal, seen)),
@@ -125,7 +163,9 @@ class PlainRules {
       }
       for (final f in e.forms) {
         if (!_sameStart(f, e.word)) {
-          breaks.add(RuleBreak(where, '"$f" is no form of it: give it its own entry'));
+          breaks.add(
+            RuleBreak(where, '"$f" is no form of it: give it its own entry'),
+          );
         }
       }
       if (reaches(e, e, {})) {
