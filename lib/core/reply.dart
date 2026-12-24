@@ -1,0 +1,224 @@
+import 'dart:convert';
+
+import '../rules/plain_rules.dart';
+import 'guide.dart';
+import 'json_read.dart';
+import 'repair.dart';
+
+/// What Claude sent back for one turn.
+sealed class Reply {
+  const Reply({this.notes = ''});
+
+  factory Reply.fromJson(Json j) {
+    final notes = j.optStr('notes');
+    switch (j['kind']) {
+      case 'ask':
+        final questions = j.objects('questions', Question.fromJson);
+        if (questions.isEmpty) {
+          throw const FormatException('"questions" must not be empty');
+        }
+        return AskReply(j.optStr('message'), questions, notes: notes);
+      case 'guide':
+        return GuideReply(
+          Guide.fromJson(j['guide'] is Map
+              ? (j['guide']! as Map).cast()
+              : throw const FormatException('"guide" must be an object')),
+          message: j.optStr('message'),
+          notes: notes,
+        );
+      case 'stop':
+        return StopReply(j.str('message'), notes: notes);
+      case 'check':
+        return CheckReply(
+          j.str('message'),
+          j.oneOf('verdict', Verdict.values),
+          notes: notes,
+        );
+      case 'talk':
+        return TalkReply(j.str('message'), notes: notes);
+      case final other:
+        throw FormatException(
+          '"kind" must be ask, guide, stop, check or talk, got $other',
+        );
+    }
+  }
+
+  /// Research notes to keep for later turns; empty keeps the old ones.
+  final String notes;
+
+  /// [repair] once this reply is in.
+  Repair applyTo(Repair repair, DateTime at);
+
+  Repair _say(
+    Repair repair,
+    DateTime at,
+    String text, {
+    Status? status,
+    List<Question> questions = const [],
+    Guide? guide,
+    Set<int>? ticks,
+    Verdict? verdict,
+    int? step,
+  }) =>
+      repair.copyWith(
+        updatedAt: at,
+        status: status ?? (repair.guide == null ? Status.asking : Status.ready),
+        error: '',
+        guide: guide,
+        ticks: ticks,
+        notes: notes.isEmpty ? null : notes,
+        messages: [
+          ...repair.messages,
+          if (text.isNotEmpty || questions.isNotEmpty)
+            Message(
+              id: 'claude-${repair.messages.length}',
+              fromUser: false,
+              at: at,
+              text: text,
+              questions: questions,
+              verdict: verdict,
+              step: step,
+            ),
+        ],
+      );
+}
+
+/// Claude needs to know more first.
+class AskReply extends Reply {
+  const AskReply(this.message, this.questions, {super.notes});
+
+  final String message;
+  final List<Question> questions;
+
+  @override
+  Repair applyTo(Repair repair, DateTime at) => _say(
+        repair,
+        at,
+        message,
+        questions: questions,
+        status: repair.guide == null ? Status.asking : Status.ready,
+      );
+}
+
+class GuideReply extends Reply {
+  const GuideReply(this.guide, {this.message = '', super.notes});
+
+  final Guide guide;
+  final String message;
+
+  GuideReply withBrokenRules(List<String> rules) =>
+      GuideReply(guide.withBrokenRules(rules), message: message, notes: notes);
+
+  /// Steps done so far stay done as far as the new guide starts the same.
+  @override
+  Repair applyTo(Repair repair, DateTime at) {
+    final old = repair.guide?.steps ?? const [];
+    var same = 0;
+    while (same < old.length &&
+        same < guide.steps.length &&
+        old[same].text == guide.steps[same].text) {
+      same++;
+    }
+    return _say(
+      repair,
+      at,
+      message,
+      status: Status.ready,
+      guide: guide,
+      ticks: repair.ticks.where((i) => i < same).toSet(),
+    );
+  }
+}
+
+/// Too risky to do at home.
+class StopReply extends Reply {
+  const StopReply(this.message, {super.notes});
+
+  final String message;
+
+  @override
+  Repair applyTo(Repair repair, DateTime at) =>
+      _say(repair, at, message, status: Status.stopped);
+}
+
+/// Whether the user really did a step, judged from what they sent.
+class CheckReply extends Reply {
+  const CheckReply(this.message, this.verdict, {super.notes});
+
+  final String message;
+  final Verdict verdict;
+
+  @override
+  Repair applyTo(Repair repair, DateTime at) {
+    final step = repair.messages.lastWhere((m) => m.fromUser).step;
+    return _say(
+      repair,
+      at,
+      message,
+      verdict: verdict,
+      step: step,
+      ticks: step == null
+          ? null
+          : switch (verdict) {
+              Verdict.done => {...repair.ticks, step},
+              Verdict.notDone => {...repair.ticks}..remove(step),
+              Verdict.unsure => null,
+            },
+    );
+  }
+}
+
+class TalkReply extends Reply {
+  const TalkReply(this.message, {super.notes});
+
+  final String message;
+
+  @override
+  Repair applyTo(Repair repair, DateTime at) => _say(
+        repair,
+        at,
+        message,
+        step: repair.messages.lastWhere((m) => m.fromUser).step,
+      );
+}
+
+/// A judged reply: [reply] when it could be read, and what is wrong with it.
+class Judged {
+  const Judged(this.reply, this.problems);
+
+  final Reply? reply;
+  final List<String> problems;
+
+  bool get isGood => problems.isEmpty;
+}
+
+/// Reads Claude's [text] and holds a guide against the word rules.
+Judged judge(String text, PlainRules rules) {
+  final Reply reply;
+  try {
+    reply = Reply.fromJson(_jsonIn(text));
+  } on FormatException catch (e) {
+    return Judged(null, [e.message]);
+  }
+  return Judged(reply, [
+    if (reply is GuideReply)
+      for (final b in rules.check(reply.guide)) '$b',
+  ]);
+}
+
+final _fence = RegExp(r'```(?:json)?\s*(\{.*?\})\s*```', dotAll: true);
+
+/// The last fenced JSON object of [text], else its outermost braces.
+Json _jsonIn(String text) {
+  final fenced = _fence.allMatches(text).lastOrNull?[1];
+  final from = text.indexOf('{');
+  final to = text.lastIndexOf('}');
+  if (fenced == null && (from < 0 || to < from)) {
+    throw const FormatException('the reply holds no JSON object');
+  }
+  try {
+    return (jsonDecode(fenced ?? text.substring(from, to + 1)) as Map).cast();
+  } on FormatException catch (e) {
+    throw FormatException('the JSON cannot be read: ${e.message}');
+  }
+}

@@ -1,0 +1,95 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:args/args.dart';
+
+import '../core/prompt.dart';
+import '../rules/plain_rules.dart';
+import '../rules/plain_words.dart';
+import 'claude_cli.dart';
+import 'host_server.dart';
+import 'media_prep.dart';
+import 'repair_host.dart';
+import 'repair_store.dart';
+
+const defaultPort = 8790;
+
+/// Where the host keeps repairs, the pair code and the speech model.
+Directory dataFolder(Map<String, String> environment) => Directory(
+      '${environment['XDG_DATA_HOME'] ?? '${environment['HOME']}/.local/share'}/plainfix',
+    );
+
+/// The pair code in [data]; made on the first start, readable by the user only.
+String pairCode(Directory data) {
+  final file = File('${data.path}/code');
+  if (file.existsSync()) return file.readAsStringSync().trim();
+  data.createSync(recursive: true);
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  final random = Random.secure();
+  final code = [
+    for (var g = 0; g < 4; g++)
+      [for (var i = 0; i < 4; i++) letters[random.nextInt(letters.length)]].join(),
+  ].join('-');
+  file.createSync();
+  Process.runSync('chmod', ['600', file.path]);
+  file.writeAsStringSync(code);
+  return code;
+}
+
+/// Starts the host; null when [arguments] only ask for help or are wrong.
+Future<HttpServer?> runHost(
+  List<String> arguments, {
+  required void Function(String line) say,
+  Map<String, String>? environment,
+  AskClaude? ask,
+}) async {
+  final env = environment ?? Platform.environment;
+  final parser = ArgParser()
+    ..addOption('port', defaultsTo: '$defaultPort')
+    ..addFlag('lan', negatable: false, help: 'Let your phone in, not only this PC.')
+    ..addOption('model', defaultsTo: 'opus', help: 'The Claude model.')
+    ..addOption('effort', defaultsTo: 'high', help: 'low, medium, high, xhigh, max.')
+    ..addOption('data', defaultsTo: dataFolder(env).path)
+    ..addFlag('help', negatable: false);
+  final ArgResults options;
+  try {
+    options = parser.parse(arguments);
+  } on FormatException catch (e) {
+    say('${e.message}\n${parser.usage}');
+    return null;
+  }
+  final port = int.tryParse(options.option('port')!);
+  if (options.flag('help') || port == null) {
+    say(parser.usage);
+    return null;
+  }
+  final data = Directory(options.option('data')!);
+  final code = pairCode(data);
+  final host = RepairHost(
+    store: RepairStore(Directory('${data.path}/repairs')),
+    ask: ask ??
+        ClaudeCli(
+          systemPrompt: systemPrompt,
+          model: options.option('model')!,
+          effort: options.option('effort')!,
+          environment: env,
+        ).ask,
+    prep: MediaPrep(speechModel: File('${data.path}/speech-model.bin')),
+    rules: PlainRules(plainWords),
+  )..resume();
+  final lan = options.flag('lan');
+  final server = await HostServer(host, code: code).listen(
+    lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4,
+    port,
+  );
+  say('plainfix host is up. In the app, type one address and the code.');
+  say('  http://127.0.0.1:${server.port}');
+  if (lan) {
+    final nets = await NetworkInterface.list(type: InternetAddressType.IPv4);
+    for (final a in nets.expand((n) => n.addresses)) {
+      say('  http://${a.address}:${server.port}');
+    }
+  }
+  say('  code: $code');
+  return server;
+}

@@ -1,0 +1,239 @@
+import 'guide.dart';
+import 'json_read.dart';
+
+enum MediaKind { photo, video, sound }
+
+/// A file the user sent. Its [id] is also its file name.
+class Media {
+  const Media(this.id, this.kind);
+
+  factory Media.fromJson(Json j) {
+    final id = j.str('id');
+    if (!isSafeMediaId(id)) throw FormatException('bad media id "$id"');
+    return Media(id, j.oneOf('kind', MediaKind.values));
+  }
+
+  final String id;
+  final MediaKind kind;
+
+  Json toJson() => {'id': id, 'kind': kind.name};
+}
+
+/// File endings the app takes, and what each one is.
+const mediaKinds = {
+  'jpg': MediaKind.photo,
+  'jpeg': MediaKind.photo,
+  'png': MediaKind.photo,
+  'webp': MediaKind.photo,
+  'gif': MediaKind.photo,
+  'heic': MediaKind.photo,
+  'mp4': MediaKind.video,
+  'mov': MediaKind.video,
+  'webm': MediaKind.video,
+  'mkv': MediaKind.video,
+  '3gp': MediaKind.video,
+  'm4a': MediaKind.sound,
+  'mp3': MediaKind.sound,
+  'wav': MediaKind.sound,
+  'ogg': MediaKind.sound,
+};
+
+final _safeId = RegExp(r'^[a-z0-9-]{4,64}$');
+
+/// Ids name folders on the PC, so nothing but these characters may pass.
+bool isSafeId(String id) => _safeId.hasMatch(id);
+
+bool isSafeMediaId(String id) {
+  final dot = id.lastIndexOf('.');
+  return dot > 0 &&
+      isSafeId(id.substring(0, dot)) &&
+      mediaKinds.containsKey(id.substring(dot + 1));
+}
+
+/// What the user knows about the broken thing.
+class Device {
+  const Device({this.name = '', this.serial = '', this.more = ''});
+
+  factory Device.fromJson(Json j) => Device(
+        name: j.optStr('name'),
+        serial: j.optStr('serial'),
+        more: j.optStr('more'),
+      );
+
+  final String name;
+  final String serial;
+  final String more;
+
+  Json toJson() => {'name': name, 'serial': serial, 'more': more};
+}
+
+enum Want { text, photo, video }
+
+class Question {
+  const Question(this.text, this.want);
+
+  factory Question.fromJson(Json j) =>
+      Question(j.str('text'), j.oneOf('want', Want.values));
+
+  final String text;
+
+  /// The kind of answer that helps most.
+  final Want want;
+
+  Json toJson() => {'text': text, 'want': want.name};
+}
+
+/// Claude's view on whether a step was really done.
+enum Verdict { done, notDone, unsure }
+
+class Message {
+  const Message({
+    required this.id,
+    required this.fromUser,
+    required this.at,
+    this.text = '',
+    this.media = const [],
+    this.questions = const [],
+    this.step,
+    this.verdict,
+  });
+
+  factory Message.fromJson(Json j) => Message(
+        id: j.str('id'),
+        fromUser: j.flag('fromUser'),
+        at: DateTime.parse(j.str('at')),
+        text: j.optStr('text'),
+        media: j.objects('media', Media.fromJson),
+        questions: j.objects('questions', Question.fromJson),
+        step: j.optInt('step'),
+        verdict: j['verdict'] == null ? null : j.oneOf('verdict', Verdict.values),
+      );
+
+  final String id;
+  final bool fromUser;
+  final DateTime at;
+  final String text;
+  final List<Media> media;
+  final List<Question> questions;
+
+  /// The step (from 0) this message is about.
+  final int? step;
+  final Verdict? verdict;
+
+  Json toJson() => {
+        'id': id,
+        'fromUser': fromUser,
+        'at': at.toIso8601String(),
+        'text': text,
+        'media': [for (final m in media) m.toJson()],
+        'questions': [for (final q in questions) q.toJson()],
+        'step': step,
+        'verdict': verdict?.name,
+      };
+}
+
+/// thinking: it is Claude's turn. asking: Claude needs more. ready: there is
+/// a guide. stopped: too risky to do at home. failed: the turn broke.
+enum Status { thinking, asking, ready, stopped, failed }
+
+class Repair {
+  const Repair({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.device,
+    this.status = Status.thinking,
+    this.messages = const [],
+    this.guide,
+    this.ticks = const {},
+    this.notes = '',
+    this.error = '',
+  });
+
+  factory Repair.fromJson(Json j) => Repair(
+        id: j.str('id'),
+        createdAt: DateTime.parse(j.str('createdAt')),
+        updatedAt: DateTime.parse(j.str('updatedAt')),
+        device: Device.fromJson((j['device']! as Map).cast()),
+        status: j.oneOf('status', Status.values),
+        messages: j.objects('messages', Message.fromJson),
+        guide: j['guide'] == null
+            ? null
+            : Guide.fromJson((j['guide']! as Map).cast()),
+        ticks: j.items('ticks').cast<int>().toSet(),
+        notes: j.optStr('notes'),
+        error: j.optStr('error'),
+      );
+
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final Device device;
+  final Status status;
+  final List<Message> messages;
+  final Guide? guide;
+
+  /// Steps (from 0) that are done.
+  final Set<int> ticks;
+
+  /// Claude's own research notes, handed back to it on every turn.
+  final String notes;
+
+  /// Why the last turn failed.
+  final String error;
+
+  String get title {
+    final said = messages.isEmpty ? '' : messages.first.text;
+    return [guide?.title ?? '', device.name, said, 'New repair']
+        .firstWhere((t) => t.isNotEmpty);
+  }
+
+  bool get isDone => guide != null && ticks.length == guide!.steps.length;
+
+  /// The first step that is not done yet, or the last one.
+  int get currentStep {
+    final count = guide?.steps.length ?? 0;
+    for (var i = 0; i < count; i++) {
+      if (!ticks.contains(i)) return i;
+    }
+    return count == 0 ? 0 : count - 1;
+  }
+
+  /// How often the user wrote: a turn that began earlier missed the newest.
+  int get userMessages => messages.where((m) => m.fromUser).length;
+
+  Repair copyWith({
+    required DateTime updatedAt,
+    Status? status,
+    List<Message>? messages,
+    Guide? guide,
+    Set<int>? ticks,
+    String? notes,
+    String? error,
+  }) =>
+      Repair(
+        id: id,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        device: device,
+        status: status ?? this.status,
+        messages: messages ?? this.messages,
+        guide: guide ?? this.guide,
+        ticks: ticks ?? this.ticks,
+        notes: notes ?? this.notes,
+        error: error ?? this.error,
+      );
+
+  Json toJson() => {
+        'id': id,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+        'device': device.toJson(),
+        'status': status.name,
+        'messages': [for (final m in messages) m.toJson()],
+        'guide': guide?.toJson(),
+        'ticks': ticks.toList()..sort(),
+        'notes': notes,
+        'error': error,
+      };
+}
