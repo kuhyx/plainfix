@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(const PlainfixApp());
+import 'app/app.dart';
+import 'app/controller.dart';
+import 'app/open_store.dart';
+import 'rules/plain_rules.dart';
+import 'rules/plain_words.dart';
 
-class PlainfixApp extends StatelessWidget {
-  const PlainfixApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'plainfix',
-    theme: ThemeData(colorSchemeSeed: Colors.teal),
-    home: const Scaffold(body: Center(child: Text('What broke?'))),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final app = AppController(
+    store: await openStore(),
+    rules: PlainRules(plainWords),
   );
+  await app.load();
+  runApp(PlainfixApp(app: app));
 }

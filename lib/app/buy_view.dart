@@ -84,7 +84,7 @@ class _PartCard extends StatelessWidget {
             if (price != null && !part.seen)
               Text(
                 'Price not checked in the shop',
-                style: TextStyle(color: context.statusColors.warning),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             if (part.optional) const Text('You can do without it.'),
             OutlinedButton.icon(

@@ -1,5 +1,6 @@
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/guide.dart';
 import '../core/ops.dart';
@@ -72,6 +73,30 @@ class _GuideViewState extends State<GuideView> {
     );
   }
 
+  Future<void> _allSteps() async {
+    final step = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        children: [
+          for (final (i, s) in _guide.steps.indexed)
+            ListTile(
+              leading: Icon(
+                widget.repair.ticks.contains(i)
+                    ? Icons.check_circle
+                    : Icons.circle_outlined,
+              ),
+              title: Text('${i + 1}. ${s.text}'),
+              onTap: () => Navigator.of(context).pop(i),
+            ),
+        ],
+      ),
+    );
+    if (step != null && mounted) _go(step);
+  }
+
   static const _gap = SizedBox(height: AppSpacing.md);
 
   PlainText _plain(String text, [TextStyle? style]) =>
@@ -103,6 +128,20 @@ class _GuideViewState extends State<GuideView> {
           onPressed: () => _go(widget.repair.currentStep),
           child: Text('Go to step ${widget.repair.currentStep + 1}'),
         ),
+      if (_guide.sources.isNotEmpty) ...[
+        _gap,
+        Text('Where this comes from', style: text.titleMedium),
+        for (final s in _guide.sources)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.title),
+            subtitle: Text(s.link?.host ?? s.url),
+            onTap: s.link == null
+                ? null
+                : () =>
+                      launchUrl(s.link!, mode: LaunchMode.externalApplication),
+          ),
+      ],
     ];
   }
 
@@ -133,6 +172,7 @@ class _GuideViewState extends State<GuideView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           TextButton(onPressed: () => _go(i - 1), child: const Text('Back')),
+          TextButton(onPressed: _allSteps, child: const Text('All steps')),
           TextButton(onPressed: () => _go(i + 1), child: const Text('Next')),
         ],
       ),
