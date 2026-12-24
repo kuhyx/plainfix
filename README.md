@@ -45,8 +45,9 @@ flutter run                           # the app, on a phone or on the PC
 ```
 
 In the app, open "Your PC" and type the address and the code. The phone must be
-on the same network as the PC. The host needs no other setup; `--help` lists the
-model, the effort and the port.
+on the same network as the PC. With the phone on a USB cable no network is
+needed: run `adb reverse tcp:8790 tcp:8790` and type `127.0.0.1` as the address.
+The host needs no other setup; `--help` lists the model, the effort and the port.
 
 Without a PC, the app still works by copy and paste: you put its question into
 your own Claude chat and paste the answer back.
