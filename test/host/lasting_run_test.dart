@@ -45,7 +45,12 @@ void main() {
   });
 
   test('a run that was cut off starts again', () async {
+    final noted = File('${folder.path}/starts');
     await start('exec sleep 20');
+    // On a busy PC the kill came before the script had noted its start.
+    while (!noted.existsSync() || noted.lengthSync() == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
     run.kill();
     expect(await run.lines.toList(), isEmpty);
     expect((run.isAlive, run.code), (false, null));

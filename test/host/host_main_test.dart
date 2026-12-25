@@ -13,6 +13,7 @@ import 'package:plainfix/host/repair_host.dart';
 import 'package:plainfix/host/repair_store.dart';
 import 'package:plainfix/rules/plain_rules.dart';
 
+import '../real_http.dart';
 import '../repairs.dart';
 
 /// The whole host over real HTTP; only Claude is made up.
@@ -20,11 +21,14 @@ void main() {
   late Directory data;
   late List<String> said;
 
+  useRealHttp();
   setUp(() {
     data = Directory.systemTemp.createTempSync('plainfix-main');
     said = [];
   });
-  tearDown(() => data.deleteSync(recursive: true));
+  tearDown(() {
+    data.deleteSync(recursive: true);
+  });
 
   Future<HttpServer?> start(List<String> arguments, {AskClaude? ask}) =>
       runHost(

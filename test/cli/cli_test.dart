@@ -12,6 +12,7 @@ import 'package:plainfix/host/repair_store.dart';
 import 'package:plainfix/rules/plain_rules.dart';
 
 import '../guides.dart';
+import '../real_http.dart';
 import '../repairs.dart';
 
 /// The command line against the real host; only Claude is made up.
@@ -28,6 +29,7 @@ void main() {
 
   const talk = '{"kind":"talk","message":"All is well."}';
 
+  useRealHttp();
   setUp(() async {
     data = Directory.systemTemp.createTempSync('plainfix-cli');
     Directory('${data.path}/plainfix').createSync();
