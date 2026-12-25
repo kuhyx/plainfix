@@ -5,14 +5,15 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/host_client.dart';
 import '../core/json_read.dart';
 import '../core/ops.dart';
 import '../core/prompt.dart';
 import '../core/repair.dart';
+import '../core/repair.dart' as ids show newId;
 import '../core/reply.dart';
 import '../core/work.dart';
 import '../rules/plain_rules.dart';
-import 'host_client.dart';
 import 'local_store.dart';
 
 /// A file the user picked, not stored yet.
@@ -144,21 +145,14 @@ class AppController extends ChangeNotifier {
     }),
   );
 
-  String newId() {
-    const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    return [
-      for (var i = 0; i < 16; i++) letters[_random.nextInt(letters.length)],
-    ].join();
-  }
+  String newId() => ids.newId(_random);
 
   /// Stores [picked]; files of a kind Claude cannot take in are left out.
   Future<List<Media>> keep(List<Picked> picked) async {
     final kept = <Media>[];
     for (final p in picked) {
-      final ending = p.name.split('.').last.toLowerCase();
-      final kind = mediaKinds[ending];
-      if (kind == null) continue;
-      final media = Media('${newId()}.$ending', kind);
+      final media = mediaFor(p.name, _random);
+      if (media == null) continue;
       await store.saveMedia(media.id, p.bytes);
       kept.add(media);
     }

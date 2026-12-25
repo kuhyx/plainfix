@@ -3,6 +3,7 @@ import 'dart:io';
 import '../core/repair.dart';
 import 'claude_cli.dart';
 import 'drawing.dart';
+import 'figures.dart';
 import 'lasting_run.dart';
 import 'media_prep.dart';
 import 'repair_host.dart';
@@ -173,7 +174,7 @@ class StepDrawer {
 
   /// Makes [png] from [svg]; gives back why that failed, or null.
   Future<String?> _render(String svg, File png) async {
-    final file = File('${png.path}.svg')..writeAsStringSync(svg);
+    final file = File('${png.path}.svg')..writeAsStringSync(withFigures(svg));
     final ProcessResult result;
     try {
       result = await prep.run('rsvg-convert', [

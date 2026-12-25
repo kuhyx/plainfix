@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plainfix/app/controller.dart';
-import 'package:plainfix/app/host_client.dart';
+import 'package:plainfix/core/host_client.dart';
 import 'package:plainfix/app/local_store.dart';
 import 'package:plainfix/core/ops.dart';
 import 'package:plainfix/core/repair.dart';

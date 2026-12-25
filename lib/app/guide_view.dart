@@ -10,17 +10,6 @@ import 'controller.dart';
 import 'plain_text.dart';
 import 'step_picture.dart';
 
-/// Fixed warnings, so that no guide can leave one out or soften it.
-const dangerWarnings = {
-  Danger.mains: 'Wall power can kill you. Pull the plug out first.',
-  Danger.gas: 'Gas can blow up. Shut the gas off. Let fresh air in.',
-  Danger.battery: 'A bent or cut battery can burn. Stop if it is puffed up.',
-  Danger.heat: 'Hot parts burn skin. Let the thing cool down first.',
-  Danger.sharp: 'Sharp parts cut skin. Wear gloves.',
-  Danger.spring: 'A tight spring can hit you. Wear eye guards.',
-  Danger.chemical: 'Some stuff in it can harm skin and eyes. Wear gloves.',
-};
-
 /// The guide, one page at a time: first what is wrong, then each step.
 class GuideView extends StatefulWidget {
   const GuideView({
@@ -118,11 +107,7 @@ class _GuideViewState extends State<GuideView> {
     return [
       Text('What is wrong', style: text.titleMedium),
       _plain(_guide.cause),
-      Text(switch (_guide.sureness) {
-        Sureness.sure => 'Claude is sure of this.',
-        Sureness.likely => 'This is likely, but not sure.',
-        Sureness.guess => 'This is a guess. It may be wrong.',
-      }),
+      Text(_guide.sureness.line),
       if (_guide.brokenRules.isNotEmpty)
         const Text('Some words in this guide may be hard.'),
       _gap,

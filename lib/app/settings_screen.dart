@@ -2,7 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'controller.dart';
-import 'host_client.dart';
+import '../core/host_client.dart';
 
 /// Links this app to the PC that runs Claude.
 class SettingsScreen extends StatefulWidget {

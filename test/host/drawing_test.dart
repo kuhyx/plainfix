@@ -66,6 +66,7 @@ void main() {
   test('takes plain shapes only', () {
     for (final fine in [
       '<g id="a"><circle r="4"/></g><use href="#a"/>',
+      '<use href="#hand-point" transform="scale(-1 1)"/>',
       '<!-- the <b>lens</b> --><rect fill="url(#g)"/><path fill=\'url("#g")\'/>',
       '<defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs>',
     ]) {
@@ -77,6 +78,7 @@ void main() {
       ('<![CDATA[x]]>', 'it uses'),
       ('<use href="other.svg#a"/>', 'links to something outside'),
       ('<use xlink:href=\'file:///etc/passwd\'/>', 'links to something'),
+      ('<use href="#hand-wave"/>', 'it places hand-wave, which is not there'),
       ('<rect fill="url(http://a.b/c)"/>', 'links to something outside'),
       ('<rect fill=\'url("a.svg#b")\'/>', 'links to something outside'),
     ]) {

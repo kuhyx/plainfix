@@ -41,6 +41,11 @@ sealed class RepairOp {
         have: j.flag('have'),
       ),
       'retry' => RetryTurn(repairId: repairId, at: at),
+      'redraw' => RedrawSteps(
+        repairId: repairId,
+        at: at,
+        pictures: j.strings('pictures'),
+      ),
       'delete' => DeleteRepair(repairId: repairId, at: at),
       final other => throw FormatException('unknown op "$other"'),
     };
@@ -232,6 +237,34 @@ class RetryTurn extends RepairOp {
 
   @override
   Json toJson() => _json('retry');
+}
+
+/// Has Claude draw steps anew. It drops [pictures] by their file names, so the
+/// ones that take their place stay when this op comes twice.
+class RedrawSteps extends RepairOp {
+  const RedrawSteps({
+    required super.repairId,
+    required super.at,
+    required this.pictures,
+  });
+
+  final List<String> pictures;
+
+  @override
+  Repair? apply(Repair? repair) {
+    final had = repair?.pictures ?? const {};
+    final left = {
+      for (final MapEntry(key: step, value: picture) in had.entries)
+        if (!pictures.contains(picture)) step: picture,
+    };
+    // Nobody draws for a guide that is done.
+    return left.length == had.length || repair!.isDone
+        ? repair
+        : repair.copyWith(updatedAt: at, pictures: left, pictureError: '');
+  }
+
+  @override
+  Json toJson() => _json('redraw', {'pictures': pictures});
 }
 
 class DeleteRepair extends RepairOp {

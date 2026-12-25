@@ -3,7 +3,27 @@ import 'json_read.dart';
 /// Kinds of harm. The app shows its own fixed warning for each.
 enum Danger { mains, gas, battery, heat, sharp, spring, chemical }
 
-enum Sureness { sure, likely, guess }
+/// Fixed warnings, so that no guide can leave one out or soften it.
+const dangerWarnings = {
+  Danger.mains: 'Wall power can kill you. Pull the plug out first.',
+  Danger.gas: 'Gas can blow up. Shut the gas off. Let fresh air in.',
+  Danger.battery: 'A bent or cut battery can burn. Stop if it is puffed up.',
+  Danger.heat: 'Hot parts burn skin. Let the thing cool down first.',
+  Danger.sharp: 'Sharp parts cut skin. Wear gloves.',
+  Danger.spring: 'A tight spring can hit you. Wear eye guards.',
+  Danger.chemical: 'Some stuff in it can harm skin and eyes. Wear gloves.',
+};
+
+enum Sureness {
+  sure('Claude is sure of this.'),
+  likely('This is likely, but not sure.'),
+  guess('This is a guess. It may be wrong.');
+
+  const Sureness(this.line);
+
+  /// What the user reads.
+  final String line;
+}
 
 /// A hard word and what it means, in plain words.
 class GlossaryEntry {

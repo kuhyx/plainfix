@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../core/json_read.dart';
-import '../core/ops.dart';
-import '../core/repair.dart';
-import '../core/work.dart';
+import 'json_read.dart';
+import 'ops.dart';
+import 'repair.dart';
+import 'work.dart';
 
 /// Where the PC is, and the code that lets this app in.
 class HostAddress {

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Keeps the host running on this PC: builds it from this checkout and starts it
-# as the user service plainfix-host. Run it again after a change to the host.
+# as the user service plainfix-host. It also installs the program "plainfix",
+# which does all that the app does. Run it again after a change to either.
 # The pair code and the repairs stay as they are, and Claude's work goes on.
 set -euo pipefail
 
@@ -9,14 +10,19 @@ readonly UNIT=plainfix-host.service
 readonly DATA=$HOME/.local/share/plainfix
 readonly URL=http://127.0.0.1:8790/api/repairs
 
-mkdir -p "$DATA" "$HOME/.config/systemd/user"
-# Not "dart compile": it refuses packages with build hooks.
-dart build cli --target bin/plainfix_host.dart --output build/host
-rm -rf "$DATA/host.new"
-cp -R build/host/bundle "$DATA/host.new"
-# Swapped, not written over: the old host may still run from these files.
-rm -rf "$DATA/host"
-mv "$DATA/host.new" "$DATA/host"
+mkdir -p "$DATA" "$HOME/.config/systemd/user" "$HOME/.local/bin"
+# build_into FOLDER TARGET: swapped in, not written over, for the old program may
+# still run from these files. Not "dart compile": it refuses build hooks.
+build_into() {
+    dart build cli --target "$2" --output "build/$1"
+    rm -rf "$DATA/$1.new"
+    cp -R "build/$1/bundle" "$DATA/$1.new"
+    rm -rf "${DATA:?}/$1"
+    mv "$DATA/$1.new" "$DATA/$1"
+}
+build_into host bin/plainfix_host.dart
+build_into cli bin/plainfix.dart
+ln -sfn "$DATA/cli/bin/plainfix" "$HOME/.local/bin/plainfix"
 install -m 644 "systemd/$UNIT" "$HOME/.config/systemd/user/$UNIT"
 systemctl --user daemon-reload
 systemctl --user enable --quiet "$UNIT"

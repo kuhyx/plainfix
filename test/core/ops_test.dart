@@ -128,4 +128,26 @@ void main() {
     final op = DeleteRepair(repairId: 'repair-1', at: t0);
     expect(op.apply(aRepair()), isNull);
   });
+
+  test('steps are drawn anew once, also when the op comes twice', () {
+    final repair = aRepair(
+      pictures: {0: 'step-1-5.png', 1: 'step-2-5.png'},
+      pictureError: 'no room',
+    );
+    RepairOp op(List<String> pictures) => RepairOp.fromJson(
+      RedrawSteps(repairId: 'repair-1', at: t0, pictures: pictures).toJson(),
+    );
+    final after = op(['step-2-5.png']).apply(repair)!;
+    expect(after.pictures, {0: 'step-1-5.png'});
+    expect(after.pictureError, '');
+    expect(after.undrawn, [1]);
+    final drawn = after.copyWith(
+      updatedAt: t0,
+      pictures: {...after.pictures!, 1: 'step-2-6.png'},
+    );
+    expect(op(['step-2-5.png']).apply(drawn), same(drawn));
+    expect(op(['step-2-5.png']).apply(null), isNull);
+    final done = aRepair(ticks: {0, 1}, pictures: {0: 'step-1-5.png'});
+    expect(op(['step-1-5.png']).apply(done), same(done));
+  });
 }

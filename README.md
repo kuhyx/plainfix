@@ -39,6 +39,15 @@ mends the ones that are not clear. This takes about a minute a step. The
 guide is there before the pictures are, and the step you are at comes first.
 A program lets only plain shapes through: no text, no links.
 
+The pictures are plain technical drawings: thin lines, light grey faces, and
+orange only for the arrow and the part you work on. Most show no person, since
+[clear assembly pictures](https://graphics.stanford.edu/papers/assembly_instructions)
+show the part and where it goes. Where the grip or the spot on the body matters,
+there is a flat sign of a hand or a head, like the ones the
+[ISO standard for safety signs](https://cdn.standards.iteh.ai/samples/iso/iso-3864-3-2024/b44bb44e082a4a58a58b615da8a6b40b/iso-3864-3-2024.pdf)
+builds from set parts. Claude does not draw these signs: they are ready
+(`lib/host/figures.dart`), and it only places them.
+
 ## Set it up
 
 Claude runs on your own PC, on your normal Claude plan. No API key is needed.
@@ -75,6 +84,30 @@ the app sends on what was on its way.
 
 Without a PC, the app still works by copy and paste: you put its question into
 your own Claude chat and paste the answer back. There are no pictures then.
+
+## Without a screen
+
+The program `plainfix` does all that the app does, in a terminal or a script.
+`scripts/install_host.sh` installs it on the PC with the host; without that,
+type `dart run bin/plainfix.dart` instead of `plainfix`.
+
+```sh
+plainfix list
+plainfix new "It hums, but does not spin" --name "Desk fan" --file fan.mp4 --wait
+plainfix show fan                  # what you need, and all steps
+plainfix have fan "dish soap"
+plainfix send fan "Is this right?" --step 3 --file photo.jpg --wait
+plainfix tick fan 1 2 3
+plainfix redraw fan 4              # a new picture for step 4
+plainfix save fan ~/fan            # the pictures and your files
+plainfix help                      # all commands
+```
+
+You name a guide by a part of its title or by its id. `--json` prints it all as
+JSON. The answer goes to the output and the progress to the error output; the
+program ends with 1 when something went wrong and with 64 when it was called
+wrongly. From another PC, put the code in `PLAINFIX_CODE` and give the address
+with `--url`.
 
 ## Test it
 

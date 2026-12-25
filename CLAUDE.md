@@ -9,8 +9,8 @@
 - coverage-gaps: `coverage-gaps coverage/lcov.info`
 - build-apk: `scripts/build_apk.sh prep`, then `dart`, `kotlin`, `assemble` (one call each)
 - deploy: `~/.claude/scripts/phone_deploy.sh . --release`
-- deploy-host: `scripts/install_host.sh` (after a change to the host or
-  `lib/core/`, `lib/rules/`)
+- deploy-host: `scripts/install_host.sh` (after a change to the host, the
+  command line or `lib/core/`, `lib/rules/`)
 
 ## Layout
 
@@ -22,6 +22,9 @@
 - `lib/host/` + `bin/plainfix_host.dart`: the server on the PC. It runs the
   signed-in `claude` program and turns video and sound into pictures and text.
   `step_drawer.dart` has Claude draw the steps, next to its turns in the talk.
+  `figures.dart` holds the ready signs of hands and heads for the drawings.
+- `lib/cli/` + `bin/plainfix.dart`: the app without a screen, for a terminal or
+  a script. What the user can do in the app must work here too.
 - `lib/app/`: the screens and the two ways to reach Claude: the linked PC, or
   copy and paste (the only way in the browser version, `SITE_APP=true`).
 

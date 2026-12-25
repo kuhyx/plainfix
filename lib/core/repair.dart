@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'guide.dart';
 import 'json_read.dart';
 
@@ -48,6 +50,21 @@ bool isSafeMediaId(String id) {
   return dot > 0 &&
       isSafeId(id.substring(0, dot)) &&
       mediaKinds.containsKey(id.substring(dot + 1));
+}
+
+/// A new name for a repair, a message or a file.
+String newId(Random random) {
+  const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return [for (var i = 0; i < 16; i++) letters[random.nextInt(letters.length)]]
+      .join();
+}
+
+/// A new file of the talk, made from one called [name]; null for a kind that
+/// Claude cannot take in.
+Media? mediaFor(String name, Random random) {
+  final ending = name.split('.').last.toLowerCase();
+  final kind = mediaKinds[ending];
+  return kind == null ? null : Media('${newId(random)}.$ending', kind);
 }
 
 /// What the user knows about the broken thing.
