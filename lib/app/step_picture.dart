@@ -134,6 +134,7 @@ class _LoadedState extends State<_Loaded> {
         return Semantics(
           label: 'Picture of this step',
           button: true,
+          // one-look: the picture itself opens large when tapped; it has no button face.
           child: InkWell(
             onTap: () => _zoom(bytes),
             child: Image.memory(bytes, excludeFromSemantics: true),
