@@ -61,8 +61,7 @@ class _Frame extends StatelessWidget {
       child: ConstrainedBox(
         // On a wide screen the words below must stay in view.
         constraints: const BoxConstraints(maxWidth: 560),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.sm),
+        child: AppPhoto(
           child: AspectRatio(
             aspectRatio: 4 / 3,
             child: ColoredBox(
@@ -109,21 +108,8 @@ class _LoadedState extends State<_Loaded> {
   Future<Uint8List?> _load() => widget.app.media(widget.repairId, widget.id);
 
   /// The picture alone, to zoom in on.
-  void _zoom(Uint8List bytes) => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(),
-          body: SafeArea(
-            child: InteractiveViewer(
-              maxScale: 6,
-              child: Center(child: Image.memory(bytes)),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+  void _zoom(Uint8List bytes) =>
+      unawaited(showPhoto(context, child: Image.memory(bytes)));
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -131,14 +117,10 @@ class _LoadedState extends State<_Loaded> {
     builder: (context, loaded) {
       final bytes = loaded.data;
       if (bytes != null) {
-        return Semantics(
+        return AppTap(
           label: 'Picture of this step',
-          button: true,
-          // one-look: the picture itself opens large when tapped; it has no button face.
-          child: InkWell(
-            onTap: () => _zoom(bytes),
-            child: Image.memory(bytes, excludeFromSemantics: true),
-          ),
+          onTap: () => _zoom(bytes),
+          child: Image.memory(bytes, excludeFromSemantics: true),
         );
       }
       if (loaded.connectionState != ConnectionState.done) {

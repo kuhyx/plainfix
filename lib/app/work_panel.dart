@@ -74,8 +74,7 @@ class _WorkPanelState extends State<WorkPanel> {
     final media = MediaQuery.of(context);
     final text = Theme.of(context).textTheme;
     if (_open) _follow();
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+    return AppPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
