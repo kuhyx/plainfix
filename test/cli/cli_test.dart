@@ -145,6 +145,24 @@ void main() {
     },
   );
 
+  test('an old message is not taken for the answer', () async {
+    store.write(
+      aRepair(
+        messages: [
+          userSays('Good?'),
+          Message(id: 'm', fromUser: false, at: t0, text: 'I cannot tell.'),
+        ],
+      ),
+    );
+    answer = () async =>
+        jsonEncode({'kind': 'guide', 'guide': goodGuide().toJson()});
+    expect(await cli(['send', 'port', 'List all I need', '--wait']), 0);
+    expect(
+      said.single,
+      endsWith('port\nThe guide is new. To see it: plainfix show repair-1'),
+    );
+  });
+
   test('a new thing is told to Claude, then deleted', () async {
     final thinks = Completer<String>();
     answer = () => thinks.future;

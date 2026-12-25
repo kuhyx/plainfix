@@ -242,7 +242,11 @@ class _Cli {
       after,
       (r) => [
         inOneLine(r),
-        ?r.messages.where((m) => !m.fromUser).lastOrNull?.text,
+        // A new guide may come with no message; an older one is no answer.
+        if (r.messages.lastOrNull case Message(fromUser: false, :final text))
+          text
+        else if (r.guide != null && r.status == Status.ready)
+          'The guide is new. To see it: plainfix show ${r.id}',
       ].join('\n'),
     );
     final why = [
