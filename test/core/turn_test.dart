@@ -52,10 +52,12 @@ void main() {
     expect(prompts, hasLength(smallFixRounds + 1));
   });
 
-  test("the small model's good guide counts as a guess", () async {
-    final reply = await turn([hard, guide(goodGuide())], small: true);
-    expect((reply as GuideReply).guide.sureness, Sureness.guess);
-    expect(reply.guide.brokenRules, isEmpty);
+  test('the small model writes no guide, not even a good one', () async {
+    expect(
+      await turn([guide(goodGuide()), talk], small: true),
+      isA<TalkReply>(),
+    );
+    expect(prompts.last, contains('only Claude may write a guide'));
   });
 
   test('only Claude says that a step is done', () async {

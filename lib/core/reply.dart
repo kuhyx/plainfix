@@ -131,9 +131,6 @@ class GuideReply extends Reply {
   GuideReply withBrokenRules(List<String> rules) =>
       GuideReply(guide.withBrokenRules(rules), message: message, notes: notes);
 
-  GuideReply get asGuess =>
-      GuideReply(guide.asGuess, message: message, notes: notes);
-
   @override
   Json toJson() => _json('guide', message, {'guide': guide.toJson()});
 

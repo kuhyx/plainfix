@@ -134,6 +134,7 @@ class PhoneDesk {
           at: now().toUtc(),
           messageId: newId(),
           seen: {for (final m in repair.messages) m.id},
+          guideMark: PhoneAnswered.markOf(repair.guide),
           reply: done.reply,
           by: done.by,
         ),
@@ -161,30 +162,42 @@ class PhoneDesk {
     final (text, wait) = switch (failed?.code) {
       null => ('The answer of the phone could not be read.', null),
       'limit' => (
-        'Claude on the phone is at its limit.',
+        'Claude on the phone is at its limit. Wait for it, or turn your PC on.',
         _until(failed!.resetsAt),
       ),
       'offline' => (
-        'The phone has no internet for Claude.',
+        'The phone has no internet for Claude. Turn on Wi-Fi or mobile data.',
         const Duration(minutes: 2),
       ),
       'busy_update' || 'disconnected' => (
-        'Claude on the phone is away for a moment.',
+        'Claude on the phone is away for a moment. It is asked again soon.',
         const Duration(minutes: 1),
       ),
       'not_logged_in' => (
-        'Claude on the phone is not signed in.',
+        'Claude on the phone is not signed in. Open the claude-phone app and '
+            'sign in.',
         const Duration(minutes: 5),
       ),
       'not_set_up' => (
-        'Claude on the phone is not set up yet.',
+        'Claude on the phone is not set up yet. Open the claude-phone app and '
+            'set it up.',
         const Duration(minutes: 5),
       ),
       'no_local_model' => (
-        'The small model is not on the phone yet.',
+        'The small model is not on the phone yet. Open the claude-phone app '
+            'and download it.',
         const Duration(minutes: 10),
       ),
-      final code => ('Claude on the phone could not answer ($code).', null),
+      'not_allowed' => (
+        'Claude on the phone does not let this app ask. Install the newest '
+            'claude-phone and Plainfix.',
+        null,
+      ),
+      _ => (
+        'Claude on the phone could not answer. Turn your PC on to get the '
+            'answer.',
+        null,
+      ),
     };
     _said.remove(id)?.retry?.cancel();
     _said[id] = (

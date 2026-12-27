@@ -25,11 +25,13 @@ void main() {
     String id = 'answer-1',
     Set<String>? seen,
     PhoneBy by = PhoneBy.claude,
+    Guide? knew,
   }) => PhoneAnswered(
     repairId: 'repair-1',
     at: t1,
     messageId: id,
     seen: seen ?? {for (final m in first.messages) m.id},
+    guideMark: PhoneAnswered.markOf(knew),
     reply: reply,
     by: by,
   );
@@ -79,7 +81,7 @@ void main() {
     ).apply(first)!;
     final after = answered(const TalkReply('Wait.')).apply(more)!;
     expect(after.status, Status.thinking);
-    expect([for (final m in after.messages) m.id].skip(1), ['m-2', 'answer-1']);
+    expect([for (final m in after.messages) m.id].skip(1), ['answer-1', 'm-2']);
   });
 
   test('proof of a step is judged on what the phone saw', () {
@@ -94,9 +96,11 @@ void main() {
     final after = answered(
       const CheckReply('Good.', Verdict.done),
       seen: {'first', 'proof'},
+      knew: ready.guide,
     ).apply(ready)!;
     expect(after.ticks, {0});
-    expect(after.messages.last.step, 0);
+    expect([for (final m in after.messages) m.id][2], 'answer-1');
+    expect(after.messages[2].step, 0);
     expect(after.status, Status.thinking);
   });
 
@@ -117,14 +121,55 @@ void main() {
     expect(after.ticks, {0});
     expect(after.status, Status.ready);
     expect(
-      after.messages.last.text,
+      after.messages[1].text,
       'The phone made a guide too. The guide you see is from your PC.',
     );
     final talk = answered(
       const TalkReply('Yes.'),
       seen: {'first'},
     ).apply(onPc)!;
-    expect(talk.messages.last.text, 'Yes.');
+    expect(talk.messages[1].text, 'Yes.');
+    expect(talk.messages.last.id, 'claude-1');
+  });
+
+  test("the PC's stop is not taken back", () {
+    final stopped = const StopReply('Gas.').applyTo(first, t1);
+    for (final onPc in [
+      stopped,
+      // The stop as the newest word the phone knew nothing of.
+      stopped.copyWith(updatedAt: t1, status: Status.thinking),
+    ]) {
+      final after = answered(GuideReply(goodGuide())).apply(onPc)!;
+      expect(after.status, onPc.status);
+      expect(after.guide, isNull);
+      expect(after.messages.last.text, 'Gas.');
+      expect(after.messages[1].text, contains('It is not used.'));
+    }
+  });
+
+  test('a guide the PC changed without a word stays', () {
+    final knew = aRepair(messages: [userSays('Broken.')]);
+    final onPc = GuideReply(goodGuide(title: 'New')).applyTo(knew, t1);
+    expect(onPc.messages, hasLength(1));
+    final after = answered(
+      GuideReply(goodGuide(title: 'Of the phone')),
+      seen: {'first'},
+      knew: knew.guide,
+    ).apply(onPc)!;
+    expect(after.guide!.title, 'New');
+    expect(after.status, Status.ready);
+  });
+
+  test('a batch sent again after a new word starts no turn by itself', () {
+    final retry = RetryTurn(repairId: 'repair-1', at: t1);
+    final answer = answered(const TalkReply('Wait.'), by: PhoneBy.small);
+    final failed = first.copyWith(updatedAt: t1, status: Status.failed);
+    final batch = Batch([retry, answer]);
+    final once = batch.apply(failed)!;
+    expect(once.status, isNot(Status.thinking));
+    expect(batch.apply(once), same(once));
+    // A retry asked after the answer still counts.
+    expect(Batch([answer, retry]).apply(once)!.status, Status.thinking);
   });
 
   test('a batch counts as one op, however often it comes', () {
@@ -154,6 +199,7 @@ void main() {
       at: op.at,
       messageId: op.messageId,
       seen: {for (final m in step.messages) m.id},
+      guideMark: PhoneAnswered.markOf(step.guide),
       reply: op.reply,
       by: op.by,
     );
@@ -192,17 +238,20 @@ void main() {
     final again = retry.apply(small)!;
     expect(again.status, Status.thinking);
     expect(retry.apply(again), same(again));
-    final by = answered(const TalkReply('Yes.'), id: 'answer-2').apply(small)!;
+    final by = answered(
+      const TalkReply('Yes.'),
+      id: 'answer-2',
+      seen: {for (final m in small.messages) m.id},
+    ).apply(small)!;
     expect(retry.apply(by), same(by));
   });
 
   test('the PC answers the small model with a guide of its own', () {
     final small = answered(
-      GuideReply(goodGuide(title: 'Small').asGuess),
+      GuideReply(goodGuide(title: 'Small')),
       by: PhoneBy.small,
     ).apply(first)!;
     expect(small.guideBy, PhoneBy.small);
-    expect(small.guide!.sureness, Sureness.guess);
     final after = GuideReply(goodGuide()).applyTo(small, t1);
     expect(after.guideBy, isNull);
     expect(after.messages.last.text, 'The guide is ready.');

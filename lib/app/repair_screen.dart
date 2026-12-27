@@ -38,7 +38,16 @@ class RepairScreen extends StatelessWidget {
     final wait = app.waitWords(r.id);
     return switch (r.status) {
       Status.stopped => Notice(
-        'Do not fix this at home. ${r.messages.last.text}',
+        [
+          'Do not fix this at home. ${r.messages.last.text}',
+          ?switch (r.messages.last.by) {
+            PhoneBy.small =>
+              'The small model on the phone said this, not Claude. It may be '
+                  'wrong.',
+            PhoneBy.claude => 'Claude on the phone said this.',
+            null => null,
+          },
+        ].join(' '),
         bad: true,
       ),
       Status.failed => Notice(

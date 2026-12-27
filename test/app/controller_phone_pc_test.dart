@@ -106,7 +106,8 @@ void main() {
       ('not_logged_in', 'not signed in', const Duration(minutes: 5)),
       ('not_set_up', 'not set up', const Duration(minutes: 5)),
       ('no_local_model', 'small model', const Duration(minutes: 10)),
-      ('model_error', '(model_error)', null),
+      ('model_error', 'could not answer. Turn your PC on', null),
+      ('not_allowed', 'Install the newest', null),
     ]) {
       fakeAsync((time) {
         final phone = FakePhoneClaude()

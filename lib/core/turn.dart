@@ -27,9 +27,8 @@ class UnreadableReply implements Exception {
 /// on the phone. [ask] gets the number of the round, from 0. A guide of Claude's
 /// that stays hard is handed over with the words that are too hard named.
 ///
-/// When [small] says that the small model answers, it is held more tightly: its
-/// guide is never handed over with a broken rule, always counts as a guess, and
-/// it may not say that a step is done.
+/// When [small] says that the small model answers, it is held more tightly: it
+/// may ask, talk or say stop, but it writes no guide and judges no step.
 Future<Reply> askUntilGood(
   String prompt, {
   required Future<String> Function(String prompt, int round) ask,
@@ -44,11 +43,17 @@ Future<Reply> askUntilGood(
     final bySmall = small?.call() ?? false;
     final read = judge(text, rules);
     final reply = read.reply;
-    final judged = bySmall && reply is CheckReply
-        ? const Judged(null, ['only Claude may judge a step: send a "talk"'])
-        : read;
+    final judged = switch (reply) {
+      CheckReply() when bySmall => const Judged(null, [
+        'only Claude may judge a step: send a "talk"',
+      ]),
+      GuideReply() when bySmall => const Judged(null, [
+        'only Claude may write a guide: send an "ask" or a "talk"',
+      ]),
+      _ => read,
+    };
     if (judged.isGood) {
-      return bySmall && reply is GuideReply ? reply.asGuess : reply!;
+      return reply!;
     }
     final last = bySmall ? smallFixRounds : fixRounds;
     if (round >= last) {

@@ -85,12 +85,39 @@ void main() {
     final app = controller(phone: phone, closes: false);
     await app.act(newRepair());
     await open(tester, app);
-    expect(find.text('Claude on the phone is at its limit.'), findsOneWidget);
+    expect(
+      find.textContaining('Claude on the phone is at its limit.'),
+      findsOneWidget,
+    );
     phone.error = null;
     phone.answer = byClaude;
     await tap2(tester, 'Try again');
     expect(find.text('Answered by Claude on the phone'), findsOneWidget);
     await shut(tester, app);
+  });
+
+  testWidgets('a stop says who on the phone gave it', (tester) async {
+    for (final (by, words) in [
+      (PhoneBy.small, 'The small model on the phone said this, not Claude.'),
+      (PhoneBy.claude, 'Claude on the phone said this.'),
+    ]) {
+      final stopped = const StopReply('Gas.')
+          .applyTo(aRepair(noGuide: true), t0, by: by);
+      final pc = FakePc()..repairs[stopped.id] = stopped;
+      final app = await linked(pc);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RepairScreen(app: app, repairId: stopped.id),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.textContaining('Do not fix this at home. Gas. $words'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await unlink(tester, app);
+    }
   });
 
   testWidgets('a guide from the phone, its steps drawn later', (tester) async {

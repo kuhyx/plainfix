@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'guide.dart';
 import 'json_read.dart';
 import 'repair.dart';
 import 'reply.dart';
@@ -53,6 +56,7 @@ sealed class RepairOp {
         at: at,
         messageId: j.str('messageId'),
         seen: j.strings('seen').toSet(),
+        guideMark: j.optInt('guideMark')!,
         reply: Reply.fromJson((j['reply']! as Map).cast()),
         by: j.oneOf('by', PhoneBy.values),
       ),
@@ -297,6 +301,7 @@ class PhoneAnswered extends RepairOp {
     required super.at,
     required this.messageId,
     required this.seen,
+    required this.guideMark,
     required this.reply,
     required this.by,
   });
@@ -305,8 +310,17 @@ class PhoneAnswered extends RepairOp {
 
   /// The ids of all messages the phone knew when it was asked.
   final Set<String> seen;
+
+  /// [markOf] the guide the phone knew when it was asked.
+  final int guideMark;
   final Reply reply;
   final PhoneBy by;
+
+  /// A short mark of [guide], the same on the phone and on the PC.
+  static int markOf(Guide? guide) => guide == null
+      ? 0
+      : jsonEncode(guide.toJson()).codeUnits
+            .fold(1, (mark, unit) => (mark * 31 + unit) & 0x3fffffff);
 
   @override
   Repair? apply(Repair? repair) {
@@ -324,25 +338,34 @@ class PhoneAnswered extends RepairOp {
     );
     final after = reply.applyTo(then, at, by: by);
     final said = after.messages.last;
-    // The PC wrote a guide of its own meanwhile: that one stays.
-    final kept = missed.any((m) => !m.fromUser) && repair.guide != null;
+    // The PC answered meanwhile: its guide and what it said of the repair,
+    // a stop most of all, stay. The phone's words are only added.
+    final pcAnswered =
+        missed.any((m) => !m.fromUser) ||
+        repair.status == Status.stopped ||
+        markOf(repair.guide) != guideMark;
     final answer = Message(
       id: messageId,
       fromUser: false,
       at: at,
-      text: kept && reply is GuideReply
-          ? 'The phone made a guide too. The guide you see is from your PC.'
+      text: pcAnswered && reply is GuideReply
+          ? repair.guide == null
+                ? 'The phone made a guide too. It is not used.'
+                : 'The phone made a guide too. The guide you see is from your '
+                      'PC.'
           : said.text,
       questions: said.questions,
       step: said.step,
       verdict: said.verdict,
       by: by,
     );
-    final messages = [...repair.messages, answer];
-    return (kept ? repair : after).copyWith(
+    // Right after what it answers: a word sent since stays the newest one.
+    final next = repair.messages.lastIndexWhere((m) => seen.contains(m.id)) + 1;
+    final messages = [...repair.messages]..insert(next, answer);
+    return (pcAnswered ? repair : after).copyWith(
       updatedAt: at,
       messages: messages,
-      status: missed.any((m) => m.fromUser) ? Status.thinking : null,
+      status: !pcAnswered && missed.isNotEmpty ? Status.thinking : null,
     );
   }
 
@@ -350,6 +373,7 @@ class PhoneAnswered extends RepairOp {
   Json toJson() => _json('phoneAnswer', {
     'messageId': messageId,
     'seen': seen.toList(),
+    'guideMark': guideMark,
     'reply': reply.toJson(),
     'by': by.name,
   });
@@ -373,9 +397,21 @@ class Batch extends RepairOp {
   @override
   List<Media> get media => [for (final o in ops) ...o.media];
 
+  /// A batch sent again, since the answer to it was lost, asks no turn anew:
+  /// a retry from before an answer that is already in is left out.
   @override
-  Repair? apply(Repair? repair) =>
-      ops.fold(repair, (after, op) => op.apply(after));
+  Repair? apply(Repair? repair) {
+    final answered = ops.lastIndexWhere(
+      (o) =>
+          o is PhoneAnswered &&
+          (repair?.messages.any((m) => m.id == o.messageId) ?? false),
+    );
+    var after = repair;
+    for (final (i, op) in ops.indexed) {
+      if (i > answered || op is! RetryTurn) after = op.apply(after);
+    }
+    return after;
+  }
 
   @override
   Json toJson() => _json('batch', {

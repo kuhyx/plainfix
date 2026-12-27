@@ -148,7 +148,8 @@ class AppController extends ChangeNotifier {
     final cut = _host == null || _misses >= 2;
     return [
       if (_thinks(id) && cut && _mayRun.contains(id))
-        'Your PC may have begun, so the phone does not ask Claude too.',
+        'Your PC may have begun, so the phone does not ask Claude too. Turn '
+            'your PC on to get the answer.',
       _desk.trouble(id),
     ].where((w) => w.isNotEmpty).join(' ');
   }
