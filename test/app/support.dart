@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:phone_claude/phone_claude.dart';
 import 'package:plainfix/app/controller.dart';
 import 'package:plainfix/core/host_client.dart';
 import 'package:plainfix/app/local_store.dart';
@@ -113,15 +114,22 @@ class FakePc {
 }
 
 /// The app's brain on [store], linked to [pc] when there is one.
-AppController controller({MemoryStore? store, FakePc? pc}) {
+AppController controller({
+  MemoryStore? store,
+  FakePc? pc,
+  PhoneClaude? phone,
+  DateTime Function()? now,
+  bool closes = true,
+}) {
   final app = AppController(
     store: store ?? MemoryStore(),
     rules: PlainRules(plainWords),
     client: pc?.client ?? MockClient((_) async => http.Response('', 500)),
-    now: () => t0,
+    phone: phone,
+    now: now ?? () => t0,
     random: Random(1),
   );
-  addTearDown(app.dispose);
+  if (closes) addTearDown(app.dispose);
   return app;
 }
 
@@ -129,8 +137,12 @@ AppController controller({MemoryStore? store, FakePc? pc}) {
 Future<void> settle() => pumpEventQueue(times: 60);
 
 /// An app linked to [pc].
-Future<AppController> linked(FakePc pc, [MemoryStore? store]) async {
-  final app = controller(pc: pc, store: store);
+Future<AppController> linked(
+  FakePc pc, [
+  MemoryStore? store,
+  PhoneClaude? phone,
+]) async {
+  final app = controller(pc: pc, store: store, phone: phone);
   await app.connect(FakePc.address);
   return app;
 }

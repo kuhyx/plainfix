@@ -33,6 +33,10 @@ class StepPicture extends StatelessWidget {
     if (repair.isDrawing) {
       return const _Frame(_Wait('Claude draws this step. It takes a while.'));
     }
+    // A guide from the phone that the PC has not taken up yet.
+    if (repair.guideBy != null && repair.wantsPictures) {
+      return const Text('Your PC draws this step later.');
+    }
     if (repair.pictureError.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

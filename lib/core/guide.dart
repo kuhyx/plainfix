@@ -223,6 +223,10 @@ class Guide {
   Guide withBrokenRules(List<String> rules) =>
       Guide.fromJson({...toJson(), 'brokenRules': rules});
 
+  /// The same guide, called a guess whatever its writer thinks of it.
+  Guide get asGuess =>
+      Guide.fromJson({...toJson(), 'sureness': Sureness.guess.name});
+
   Json toJson() => {
     'title': title,
     'cause': cause,

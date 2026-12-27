@@ -1,5 +1,6 @@
 import 'json_read.dart';
 import 'repair.dart';
+import 'reply.dart';
 
 /// One thing the user did. The app applies it at once and keeps it in an
 /// outbox; the PC applies the same code when it arrives. Applying one twice
@@ -47,6 +48,15 @@ sealed class RepairOp {
         pictures: j.strings('pictures'),
       ),
       'delete' => DeleteRepair(repairId: repairId, at: at),
+      'phoneAnswer' => PhoneAnswered(
+        repairId: repairId,
+        at: at,
+        messageId: j.str('messageId'),
+        seen: j.strings('seen').toSet(),
+        reply: Reply.fromJson((j['reply']! as Map).cast()),
+        by: j.oneOf('by', PhoneBy.values),
+      ),
+      'batch' => Batch(j.objects('ops', RepairOp.fromJson)),
       final other => throw FormatException('unknown op "$other"'),
     };
   }
@@ -220,14 +230,16 @@ class SetHave extends RepairOp {
   Json toJson() => _json('have', {'what': what, 'have': have});
 }
 
-/// Asks Claude again after a failed turn, or after pictures that failed.
+/// Asks Claude again after a failed turn or pictures that failed, or has it
+/// look at what the small model on the phone said.
 class RetryTurn extends RepairOp {
   const RetryTurn({required super.repairId, required super.at});
 
   @override
   Repair? apply(Repair? repair) {
     if (repair == null) return null;
-    if (repair.status == Status.failed) {
+    final small = repair.endsSmall && repair.status != Status.thinking;
+    if (repair.status == Status.failed || small) {
       return repair.copyWith(updatedAt: at, status: Status.thinking, error: '');
     }
     return repair.pictureError.isEmpty
@@ -275,4 +287,98 @@ class DeleteRepair extends RepairOp {
 
   @override
   Json toJson() => _json('delete');
+}
+
+/// What the phone answered while the PC could not. The PC takes it in like an
+/// answer of its own and starts no turn for it.
+class PhoneAnswered extends RepairOp {
+  const PhoneAnswered({
+    required super.repairId,
+    required super.at,
+    required this.messageId,
+    required this.seen,
+    required this.reply,
+    required this.by,
+  });
+
+  final String messageId;
+
+  /// The ids of all messages the phone knew when it was asked.
+  final Set<String> seen;
+  final Reply reply;
+  final PhoneBy by;
+
+  @override
+  Repair? apply(Repair? repair) {
+    if (repair == null || repair.messages.any((m) => m.id == messageId)) {
+      return repair;
+    }
+    final missed = repair.messages.where((m) => !seen.contains(m.id));
+    // Judged on what the phone knew, as the answer is about that.
+    final then = repair.copyWith(
+      updatedAt: at,
+      messages: [
+        for (final m in repair.messages)
+          if (seen.contains(m.id)) m,
+      ],
+    );
+    final after = reply.applyTo(then, at, by: by);
+    final said = after.messages.last;
+    // The PC wrote a guide of its own meanwhile: that one stays.
+    final kept = missed.any((m) => !m.fromUser) && repair.guide != null;
+    final answer = Message(
+      id: messageId,
+      fromUser: false,
+      at: at,
+      text: kept && reply is GuideReply
+          ? 'The phone made a guide too. The guide you see is from your PC.'
+          : said.text,
+      questions: said.questions,
+      step: said.step,
+      verdict: said.verdict,
+      by: by,
+    );
+    final messages = [...repair.messages, answer];
+    return (kept ? repair : after).copyWith(
+      updatedAt: at,
+      messages: messages,
+      status: missed.any((m) => m.fromUser) ? Status.thinking : null,
+    );
+  }
+
+  @override
+  Json toJson() => _json('phoneAnswer', {
+    'messageId': messageId,
+    'seen': seen.toList(),
+    'reply': reply.toJson(),
+    'by': by.name,
+  });
+}
+
+/// Several ops on one repair that count as one. The PC never sees the state in
+/// the middle, where it would start a turn the phone has already done.
+class Batch extends RepairOp {
+  Batch(this.ops) : super(repairId: _oneRepair(ops), at: ops.last.at);
+
+  static String _oneRepair(List<RepairOp> ops) {
+    final ids = {for (final o in ops) o.repairId};
+    if (ids.length != 1) {
+      throw const FormatException('a batch is about exactly one repair');
+    }
+    return ids.single;
+  }
+
+  final List<RepairOp> ops;
+
+  @override
+  List<Media> get media => [for (final o in ops) ...o.media];
+
+  @override
+  Repair? apply(Repair? repair) =>
+      ops.fold(repair, (after, op) => op.apply(after));
+
+  @override
+  Json toJson() => _json('batch', {
+    'ops': [for (final o in ops) o.toJson()],
+  });
 }

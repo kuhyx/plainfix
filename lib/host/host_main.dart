@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:args/args.dart';
 
+import '../core/turn.dart';
 import '../core/prompt.dart';
 import '../rules/plain_rules.dart';
 import '../rules/plain_words.dart';
@@ -75,14 +76,10 @@ Future<HttpServer?> runHost(
       negatable: false,
       help: 'Let your phone in, not only this PC.',
     )
-    ..addOption(
-      'model',
-      defaultsTo: ClaudeCli.defaultModel,
-      help: 'The Claude model.',
-    )
+    ..addOption('model', defaultsTo: claudeModel, help: 'The Claude model.')
     ..addOption(
       'effort',
-      defaultsTo: ClaudeCli.defaultEffort,
+      defaultsTo: claudeEffort,
       help: 'low, medium, high, xhigh, max.',
     )
     ..addOption('data', defaultsTo: dataFolder(env).path)

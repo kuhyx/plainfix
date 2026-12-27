@@ -89,6 +89,8 @@ String _message(Message m) {
       _day(m.at),
       if (step != null) 'step ${step + 1}',
       ?m.verdict?.name,
+      if (m.by == PhoneBy.claude) 'Claude on the phone',
+      if (m.by == PhoneBy.small) 'the small model on the phone, check it',
     ].join(' · '),
     if (m.text.isNotEmpty) m.text,
     for (final f in m.media) '- ${f.kind.name} ${f.id}',

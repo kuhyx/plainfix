@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plainfix/app/controller.dart';
 import 'package:plainfix/core/ops.dart';
 
 import '../repairs.dart';

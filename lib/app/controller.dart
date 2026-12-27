@@ -4,17 +4,22 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:phone_claude/phone_claude.dart';
 
 import '../core/host_client.dart';
 import '../core/json_read.dart';
 import '../core/ops.dart';
-import '../core/prompt.dart';
 import '../core/repair.dart';
 import '../core/repair.dart' as ids show newId;
 import '../core/reply.dart';
 import '../core/work.dart';
 import '../rules/plain_rules.dart';
+import 'hand_prompt.dart';
 import 'local_store.dart';
+import 'phone_desk.dart';
+import 'phone_turn.dart';
+
+part 'controller_sync.dart';
 
 /// A file the user picked, not stored yet.
 typedef Picked = ({String name, Uint8List bytes});
@@ -31,6 +36,7 @@ class AppController extends ChangeNotifier {
     required this.store,
     required this.rules,
     http.Client? client,
+    this.phone,
     this.stayAwake = _alwaysAwake,
     this.now = DateTime.now,
     Random? random,
@@ -41,6 +47,9 @@ class AppController extends ChangeNotifier {
   final PlainRules rules;
   final DateTime Function() now;
   final StayAwake stayAwake;
+
+  /// Answers while the PC cannot; null where there is no phone to ask.
+  final PhoneClaude? phone;
   final http.Client _http;
   final Random _random;
 
@@ -55,6 +64,42 @@ class AppController extends ChangeNotifier {
 
   /// The file on its way to the PC now, for which repair.
   ({String repairId, String line})? _sending;
+
+  /// Repairs the PC may have begun a turn on: the phone keeps off them.
+  final _mayRun = <String>{};
+
+  /// The repair whose op is on its way to the PC now.
+  String? _inHand;
+
+  /// Repairs with an answer of the phone that the PC is too old to take in.
+  final _oldHost = <String>{};
+
+  Future<void>? _saved;
+  late final PhoneDesk _desk = PhoneDesk(
+    phone: phone,
+    next: _forPhone,
+    turn: (repair, onLine) => PhoneTurn(
+      repair,
+      phone: phone!,
+      rules: rules,
+      readMedia: store.readMedia,
+      today: now(),
+      onLine: onLine,
+      onAsk: (id) {
+        _desk.asked.add(id);
+        return _save();
+      },
+    ),
+    answer: act,
+    save: _save,
+    changed: () {
+      if (_closed) return;
+      _keepAwake();
+      notifyListeners();
+    },
+    now: now,
+    newId: newId,
+  );
   HostAddress? _host;
   String _trouble = '';
   Timer? _timer;
@@ -86,16 +131,35 @@ class AppController extends ChangeNotifier {
 
   /// Where the turn on repair [id] stands, in one line.
   String stage(String id) {
+    if (isOnPhone(id)) return _desk.line(id);
     if (_sending?.repairId == id) return _sending!.line;
     if (_waits(id)) return 'Waits to go to your PC';
     final now = _progress[id] ?? '';
     return now.isEmpty ? 'Claude has it. Asks your PC how far it is' : now;
   }
 
+  /// Whether the phone works on repair [id] now.
+  bool isOnPhone(String id) => _desk.onPhone.contains(id);
+
+  /// Why repair [id] still waits, beyond what is on the screen anyway; empty
+  /// when the phone has nothing to say.
+  String waitWords(String id) {
+    if (!_desk.isHere || isOnPhone(id)) return '';
+    final cut = _host == null || _misses >= 2;
+    return [
+      if (_thinks(id) && cut && _mayRun.contains(id))
+        'Your PC may have begun, so the phone does not ask Claude too.',
+      _desk.trouble(id),
+    ].where((w) => w.isNotEmpty).join(' ');
+  }
+
+  /// The user asks the phone to try once more.
+  void askAgain(String id) => _desk.again(id);
+
   /// Asks the PC what was done on repair [id] since the last time.
   Future<void> watch(String id) async {
     final address = _host;
-    if (address == null || _waits(id)) return;
+    if (address == null || _waits(id) || isOnPhone(id)) return;
     final before = _work[id];
     final Work? work;
     try {
@@ -129,23 +193,55 @@ class AppController extends ChangeNotifier {
       _localOnly.addAll(j.strings('localOnly'));
       _readDangers.addAll(j.strings('readDangers'));
       _host = j.objects('host', HostAddress.fromJson).firstOrNull;
+      _desk.onPhone.addAll(j.strings('onPhone'));
+      _desk.asked.addAll(j.strings('phoneAsked'));
+      _desk.pcFailed.addAll(
+        _desk.onPhone.where((id) => _repairs[id]?.status == Status.failed),
+      );
+      _mayRun.addAll(
+        j.containsKey('mayRun')
+            ? j.strings('mayRun')
+            // From before the phone could answer: the PC may have any of them.
+            : _repairs.values
+                  .where((r) => r.status == Status.thinking)
+                  .map((r) => r.id)
+                  .where((id) => !_localOnly.contains(id)),
+      );
     }
     notifyListeners();
     _keepAwake(); // After an update the phone is awake before it is asked to.
     unawaited(sync());
+    unawaited(_desk.look().then((_) => _desk.pump()));
   }
 
-  Future<void> _save() => store.writeState(
-    jsonEncode({
-      'repairs': [for (final r in _repairs.values) r.toJson()],
-      'outbox': [for (final o in _outbox) o.toJson()],
-      'localOnly': _localOnly.toList(),
-      'readDangers': _readDangers.toList(),
-      'host': [?_host?.toJson()],
-    }),
-  );
+  /// One after the other: two at once would share the half-written file.
+  Future<void> _save() {
+    Future<void> write([Object? _]) => store.writeState(_state);
+    final next = _saved?.then(write, onError: write) ?? write();
+    _saved = next;
+    // Forget a done write: a finished future runs what waits on it in the
+    // zone it was made in, which hangs a widget test.
+    next.whenComplete(() {
+      if (identical(_saved, next)) _saved = null;
+    }).ignore();
+    return next;
+  }
+
+  String get _state => jsonEncode({
+    'repairs': [for (final r in _repairs.values) r.toJson()],
+    'outbox': [for (final o in _outbox) o.toJson()],
+    'localOnly': _localOnly.toList(),
+    'readDangers': _readDangers.toList(),
+    'host': [?_host?.toJson()],
+    'mayRun': _mayRun.toList(),
+    'onPhone': _desk.onPhone.toList(),
+    'phoneAsked': _desk.asked.toList(),
+  });
 
   String newId() => ids.newId(_random);
+
+  /// For the parts of this class, which may not call [notifyListeners].
+  void _tell() => notifyListeners();
 
   /// Stores [picked]; files of a kind Claude cannot take in are left out.
   Future<List<Media>> keep(List<Picked> picked) async {
@@ -165,8 +261,18 @@ class AppController extends ChangeNotifier {
     final after = op.apply(before);
     if (identical(before, after)) return;
     _put(op.repairId, after);
-    if (!_localOnly.contains(op.repairId)) _outbox.add(op);
+    final id = op.repairId;
+    if (!_localOnly.contains(id)) _outbox.add(op);
+    if (op is SendMessage || op is RetryTurn) {
+      // The user wants an answer: the phone may try again.
+      _desk.forget(id);
+      if (_localOnly.contains(id)) _mayRun.remove(id);
+    }
     if (after == null) {
+      _desk.drop(id);
+      _desk.forget(id);
+      _desk.pcFailed.remove(id);
+      _mayRun.remove(id);
       _localOnly.remove(op.repairId);
       for (final id in [
         for (final m in before!.messages) ...m.media.map((m) => m.id),
@@ -178,6 +284,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     await _save();
     unawaited(sync());
+    unawaited(_desk.pump());
   }
 
   void _put(String id, Repair? repair) =>
@@ -192,19 +299,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// All the user must paste into a Claude chat of their own.
-  String handPrompt(Repair repair) {
-    final files = [
-      for (final m in repair.messages) ...m.media.map((f) => f.id),
-    ];
-    final ask = buildPrompt(
-      repair,
-      describe: (m) =>
-          '${m.kind.name} ${files.indexOf(m.id) + 1}, added to this chat by '
-          'the user; if you cannot see it, ask for it',
-      today: now(),
-    );
-    return '$systemPrompt\n$ask';
-  }
+  String handPrompt(Repair repair) => buildHandPrompt(repair, today: now());
 
   /// Takes in Claude's answer the user pasted. Gives back what is wrong with
   /// it; empty when it was used. [anyway] uses a guide with hard words too.
@@ -217,6 +312,9 @@ class AppController extends ChangeNotifier {
     var reply = judged.reply;
     if (reply == null || (!judged.isGood && !anyway)) return judged.problems;
     if (reply is GuideReply) reply = reply.withBrokenRules(judged.problems);
+    _desk.drop(id);
+    _desk.forget(id);
+    _mayRun.remove(id);
     _outbox.removeWhere((o) => o.repairId == id);
     await addLocal(reply.applyTo(_repairs[id]!, now().toUtc()));
     return const [];
@@ -263,113 +361,22 @@ class AppController extends ChangeNotifier {
     _keepAwake();
     notifyListeners();
     await _save();
+    unawaited(_desk.pump());
   }
 
   /// While something waits for the PC the app must not sleep, or it would wait
   /// until the user comes back. A PC that is off gets some minutes.
   void _keepAwake() => unawaited(
-    stayAwake(on: _host != null && _outbox.isNotEmpty && _misses < 30),
+    stayAwake(
+      on:
+          _desk.onPhone.isNotEmpty ||
+          _host != null &&
+              _misses < 30 &&
+              _outbox.any((o) => !_oldHost.contains(o.repairId)),
+    ),
   );
 
-  /// Sends what waits in the outbox, then takes in what the PC has.
-  Future<void> sync() async {
-    final address = _host;
-    if (address == null || _syncing || _closed) return;
-    _syncing = true;
-    _timer?.cancel();
-    _keepAwake();
-    final client = HostClient(address, _http);
-    var refused = '';
-    try {
-      while (_outbox.isNotEmpty) {
-        final op = _outbox.first;
-        try {
-          await _sendMedia(client, op);
-          await client.sendOp(op);
-        } on Refused catch (e) {
-          refused = 'Your PC refused something you did: $e';
-        }
-        _outbox.remove(op);
-        await _save();
-      }
-      final state = await client.state();
-      if (_host == address) await _merge(state);
-      _trouble = refused;
-      _misses = 0;
-      await _save();
-    } on HostTrouble catch (e) {
-      _trouble = e.message;
-      _misses++;
-    } finally {
-      _sending = null;
-      _syncing = false;
-    }
-    if (_closed) return;
-    _keepAwake();
-    if (_host == null) return;
-    notifyListeners();
-    final busy = _repairs.values.any(
-      (r) =>
-          (r.status == Status.thinking || r.isDrawing) &&
-          !_localOnly.contains(r.id),
-    );
-    final wait = switch (null) {
-      _ when _trouble.isNotEmpty => 10,
-      _ when _outbox.isNotEmpty => 0, // Done while the sync ran.
-      _ when busy => 3,
-      _ => 20,
-    };
-    _timer = Timer(Duration(seconds: wait), sync);
-  }
-
-  /// Sends the files the PC lacks. It is asked each time: a file can be there
-  /// though its "done" got lost, or though this app was started anew since.
-  Future<void> _sendMedia(HostClient client, RepairOp op) async {
-    if (op.media.isEmpty) return;
-    final there = await client.mediaThere(op.repairId);
-    _misses = 0; // It answers, so the rest is worth staying awake for.
-    _keepAwake();
-    for (final (i, m) in op.media.indexed) {
-      final bytes = there.contains(m.id) ? null : await store.readMedia(m.id);
-      if (bytes == null) continue;
-      _sending = (
-        repairId: op.repairId,
-        line:
-            'Sends file ${i + 1} of ${op.media.length} to your PC '
-            '(${(bytes.length / 1e6).toStringAsFixed(1)} MB)',
-      );
-      notifyListeners();
-      await client.putMedia(op.repairId, m.id, bytes);
-    }
-    _sending = null;
-  }
-
-  /// The PC's view, with what the user did since on top. A repair the PC does
-  /// not know stays here, so another PC or an emptied one loses nothing.
-  Future<void> _merge(HostState state) async {
-    final pictures = _pictures;
-    _progress = state.progress;
-    final known = {for (final r in state.repairs) r.id};
-    final waiting = {for (final o in _outbox) o.repairId};
-    _localOnly.addAll(
-      _repairs.keys.where((id) => !known.contains(id) && !waiting.contains(id)),
-    );
-    for (final r in state.repairs) {
-      if (_localOnly.contains(r.id)) continue;
-      _put(
-        r.id,
-        _outbox
-            .where((o) => o.repairId == r.id)
-            .fold<Repair?>(r, (repair, op) => op.apply(repair)),
-      );
-    }
-    // The next turn must not start with the steps of the last one.
-    _work.removeWhere((id, _) => _repairs[id]?.status != Status.thinking);
-    // Those of steps that a new guide no longer has.
-    for (final id in pictures.difference(_pictures)) {
-      await store.deleteMedia(id);
-    }
-  }
+  bool _thinks(String id) => _repairs[id]?.status == Status.thinking;
 
   /// The picture files of all steps.
   Set<String> get _pictures => {
@@ -380,6 +387,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _timer?.cancel();
+    _desk.close();
     _http.close();
     super.dispose();
   }

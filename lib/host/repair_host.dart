@@ -5,9 +5,9 @@ import '../core/ops.dart';
 import '../core/prompt.dart';
 import '../core/repair.dart';
 import '../core/reply.dart';
+import '../core/turn.dart';
 import '../core/work.dart';
 import '../rules/plain_rules.dart';
-import 'claude_cli.dart';
 import 'lasting_run.dart';
 import 'media_prep.dart';
 import 'repair_store.dart';
@@ -30,7 +30,7 @@ class RepairHost {
     required this.rules,
     AskClaude? draw,
     this.now = DateTime.now,
-    this.fixRounds = 4,
+    this.fixRounds = maxFixRounds,
   }) : _drawer = draw == null
            ? null
            : StepDrawer(store: store, ask: draw, prep: prep, now: now);
@@ -150,34 +150,16 @@ class RepairHost {
       told[m.id] = await prep.describe(m, folder);
     }
     doing('Hands it all to Claude');
-    var prompt = buildPrompt(
-      repair,
-      describe: (m) => told[m.id]!,
-      today: now(),
+    return askUntilGood(
+      buildPrompt(repair, describe: (m) => told[m.id]!, today: now()),
+      rules: rules,
+      fixRounds: fixRounds,
+      ask: (prompt, round) =>
+          ask(prompt, folder: folder, log: log, run: _run(repair.id, round)),
+      onFix: (problems, round, rounds) => doing(
+        'Sends hard words back to Claude: $problems left, '
+        'try $round of $rounds',
+      ),
     );
-    for (var round = 0; ; round++) {
-      final text = await ask(
-        prompt,
-        folder: folder,
-        log: log,
-        run: _run(repair.id, round),
-      );
-      final judged = judge(text, rules);
-      final reply = judged.reply;
-      if (judged.isGood) return reply!;
-      if (round == fixRounds) {
-        // The research is worth more than the last few words: hand the guide
-        // over and name the words that are still too hard.
-        if (reply is GuideReply) return reply.withBrokenRules(judged.problems);
-        throw ClaudeFailure(
-          'Claude sent a reply that cannot be read: ${judged.problems.first}',
-        );
-      }
-      doing(
-        'Sends hard words back to Claude: ${judged.problems.length} left, '
-        'try ${round + 1} of $fixRounds',
-      );
-      prompt = fixPrompt(text, judged.problems);
-    }
   }
 }

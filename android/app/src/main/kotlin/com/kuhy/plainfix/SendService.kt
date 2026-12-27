@@ -67,7 +67,7 @@ class SendService : Service() {
 
     private fun notice(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Sending to your PC", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, "Getting an answer", NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(
             this,
@@ -76,7 +76,7 @@ class SendService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("Sends your question to your PC")
+            .setContentTitle("Gets your question answered")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentIntent(open)
             .build()

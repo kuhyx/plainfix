@@ -100,6 +100,18 @@ class Question {
   Json toJson() => {'text': text, 'want': want.name};
 }
 
+/// Who on the phone gave an answer while the PC could not. Nobody named means
+/// Claude on the PC, or in a chat of the user's own.
+enum PhoneBy {
+  claude,
+
+  /// The small model: less sure, and Claude checks it later.
+  small,
+}
+
+PhoneBy? _phoneBy(Json j, String key) =>
+    j[key] == null ? null : j.oneOf(key, PhoneBy.values);
+
 /// Claude's view on whether a step was really done.
 enum Verdict { done, notDone, unsure }
 
@@ -113,6 +125,7 @@ class Message {
     this.questions = const [],
     this.step,
     this.verdict,
+    this.by,
   });
 
   factory Message.fromJson(Json j) => Message(
@@ -124,6 +137,7 @@ class Message {
     questions: j.objects('questions', Question.fromJson),
     step: j.optInt('step'),
     verdict: j['verdict'] == null ? null : j.oneOf('verdict', Verdict.values),
+    by: _phoneBy(j, 'by'),
   );
 
   final String id;
@@ -137,6 +151,9 @@ class Message {
   final int? step;
   final Verdict? verdict;
 
+  /// Who on the phone wrote it, if one of them did.
+  final PhoneBy? by;
+
   Json toJson() => {
     'id': id,
     'fromUser': fromUser,
@@ -146,6 +163,7 @@ class Message {
     'questions': [for (final q in questions) q.toJson()],
     'step': step,
     'verdict': verdict?.name,
+    'by': ?by?.name,
   };
 }
 
@@ -162,6 +180,7 @@ class Repair {
     this.status = Status.thinking,
     this.messages = const [],
     this.guide,
+    this.guideBy,
     this.ticks = const {},
     this.have = const {},
     this.pictures,
@@ -180,6 +199,7 @@ class Repair {
     guide: j['guide'] == null
         ? null
         : Guide.fromJson((j['guide']! as Map).cast()),
+    guideBy: _phoneBy(j, 'guideBy'),
     ticks: j.items('ticks').cast<int>().toSet(),
     have: j.strings('have').toSet(),
     pictures: j['pictures'] == null
@@ -201,6 +221,9 @@ class Repair {
   final Status status;
   final List<Message> messages;
   final Guide? guide;
+
+  /// Who on the phone wrote [guide], if one of them did.
+  final PhoneBy? guideBy;
 
   /// Steps (from 0) that are done.
   final Set<int> ticks;
@@ -232,6 +255,9 @@ class Repair {
   }
 
   bool get isDone => guide != null && ticks.length == guide!.steps.length;
+
+  /// Whether the newest word is the small model's, so Claude should look too.
+  bool get endsSmall => messages.lastOrNull?.by == PhoneBy.small;
 
   /// What the user still has to get before the work can start.
   List<Part> get missing => [
@@ -277,6 +303,7 @@ class Repair {
     Status? status,
     List<Message>? messages,
     Guide? guide,
+    PhoneBy? guideBy,
     Set<int>? ticks,
     Set<String>? have,
     Map<int, String>? pictures,
@@ -291,6 +318,8 @@ class Repair {
     status: status ?? this.status,
     messages: messages ?? this.messages,
     guide: guide ?? this.guide,
+    // Goes with the guide: a new one from the PC names nobody.
+    guideBy: guide == null ? this.guideBy : guideBy,
     ticks: ticks ?? this.ticks,
     have: have ?? this.have,
     pictures: pictures ?? this.pictures,
@@ -307,6 +336,7 @@ class Repair {
     'status': status.name,
     'messages': [for (final m in messages) m.toJson()],
     'guide': guide?.toJson(),
+    'guideBy': ?guideBy?.name,
     'ticks': ticks.toList()..sort(),
     'have': have.toList(),
     'pictures': pictures?.map((step, id) => MapEntry('$step', id)),

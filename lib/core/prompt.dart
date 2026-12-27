@@ -75,7 +75,13 @@ String buildPrompt(
     ..writeln()
     ..writeln('THE TALK SO FAR');
   for (final m in repair.messages) {
-    out.write(m.fromUser ? 'User' : 'You');
+    out.write(
+      m.fromUser
+          ? 'User'
+          : m.by == PhoneBy.small
+          ? 'A small model on the phone, not you, and maybe wrong'
+          : 'You',
+    );
     if (m.step != null) out.write(' (on step ${m.step! + 1})');
     if (m.verdict != null) out.write(' (verdict: ${m.verdict!.name})');
     out.writeln(': ${m.text.isEmpty ? '(no text)' : m.text}');
@@ -97,7 +103,12 @@ String buildPrompt(
     final ticks = [for (final t in repair.ticks.toList()..sort()) t + 1];
     out
       ..writeln()
-      ..writeln('THE GUIDE THE USER HAS NOW')
+      ..writeln(
+        repair.guideBy == PhoneBy.small
+            ? 'THE GUIDE THE USER HAS NOW (a small model wrote it: check it all, '
+                  'and send your own "guide" if it is wrong or not safe)'
+            : 'THE GUIDE THE USER HAS NOW',
+      )
       ..writeln(jsonEncode(guide.toJson()))
       ..writeln('Steps done: ${ticks.isEmpty ? 'none' : ticks.join(', ')}')
       ..writeln(

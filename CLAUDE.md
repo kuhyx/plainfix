@@ -27,9 +27,14 @@
   a script. What the user can do in the app must work here too.
 - `lib/app/`: the screens and the two ways to reach Claude: the linked PC, or
   copy and paste (the only way in the browser version, `SITE_APP=true`).
+  While the PC cannot, Claude on the phone answers (`phone_desk.dart`,
+  `phone_turn.dart`; package `phone_claude` from kuhyx/utils).
 
 ## Project rules
 
+- One repair is never worked on by the PC and the phone at once, and the PC
+  starts no turn for what the phone answered (`Batch`, `PhoneAnswered`). The
+  small model never ticks a step.
 - 100% of the lines in `lib/` are tested; the night run fails on one that is not.
 - Claude is used through the plan, never the API: the host drops
   `ANTHROPIC_API_KEY` from what it passes on.

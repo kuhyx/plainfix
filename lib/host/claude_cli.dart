@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../core/turn.dart';
 import '../core/json_read.dart';
 import '../core/work.dart';
 import 'lasting_run.dart';
@@ -23,15 +24,12 @@ class ClaudeCli {
   ClaudeCli({
     required this.systemPrompt,
     this.executable = 'claude',
-    this.model = defaultModel,
-    this.effort = defaultEffort,
+    this.model = claudeModel,
+    this.effort = claudeEffort,
     this.web = true,
-    this.timeout = const Duration(minutes: 40),
+    this.timeout = turnTime,
     Map<String, String>? environment,
   }) : environment = planEnvironment(environment ?? Platform.environment);
-
-  static const defaultModel = 'claude-opus-5-6';
-  static const defaultEffort = 'high';
 
   final String systemPrompt;
   final String executable;

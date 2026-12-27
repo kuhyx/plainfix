@@ -116,6 +116,19 @@ class _WorkPanelState extends State<WorkPanel> {
               ],
             ),
           ),
+          if (widget.app.isOnPhone(widget.repairId))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Text(
+                'Only your PC can look at videos and draw the steps.',
+                style: text.bodySmall,
+              ),
+            ),
           if (_open && steps.isNotEmpty)
             ConstrainedBox(
               constraints: BoxConstraints(

@@ -85,6 +85,15 @@ the app sends on what was on its way.
 Without a PC, the app still works by copy and paste: you put its question into
 your own Claude chat and paste the answer back. There are no pictures then.
 
+## When your PC is off
+
+On Android, with the Phone Claude app set up, Claude on the phone answers while
+your PC cannot be reached. With no internet for it, a small model on the phone
+may answer: that is marked, and Claude can be asked to look at it. A repair your
+PC may already be working on is left to your PC, so nothing is asked twice. Your
+PC takes in the phone's answers when it is back, and draws the steps. Only your
+PC can look at videos.
+
 ## Without a screen
 
 The program `plainfix` does all that the app does, in a terminal or a script.

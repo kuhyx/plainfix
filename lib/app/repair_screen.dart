@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,28 +33,47 @@ class RepairScreen extends StatelessWidget {
     await app.act(DeleteRepair(repairId: repairId, at: app.now().toUtc()));
   }
 
-  Widget? _notice(Repair r) => switch (r.status) {
-    Status.stopped => Notice(
-      'Do not fix this at home. ${r.messages.last.text}',
-      bad: true,
-    ),
-    Status.failed => Notice(
-      'Something went wrong: ${r.error}',
-      bad: true,
-      action: 'Try again',
-      onAction: () => app.act(RetryTurn(repairId: r.id, at: app.now().toUtc())),
-    ),
-    Status.thinking when app.byHand(r.id) => null,
-    // Not "at work" while the PC may not even have the question.
-    Status.thinking when app.trouble.isNotEmpty && !app.isSending => Notice(
-      app.trouble,
-      bad: true,
-      action: 'Try again',
-      onAction: app.sync,
-    ),
-    Status.thinking => WorkPanel(app: app, repairId: r.id),
-    _ => null,
-  };
+  Widget? _notice(Repair r) {
+    if (app.isOnPhone(r.id)) return WorkPanel(app: app, repairId: r.id);
+    final wait = app.waitWords(r.id);
+    return switch (r.status) {
+      Status.stopped => Notice(
+        'Do not fix this at home. ${r.messages.last.text}',
+        bad: true,
+      ),
+      Status.failed => Notice(
+        [
+          'Something went wrong: ${r.error}',
+          if (wait.isNotEmpty) wait,
+        ].join(' '),
+        bad: true,
+        action: 'Try again',
+        onAction: () =>
+            app.act(RetryTurn(repairId: r.id, at: app.now().toUtc())),
+      ),
+      Status.thinking when app.byHand(r.id) =>
+        wait.isEmpty ? null : _waiting(r.id, wait),
+      // Not "at work" while the PC may not even have the question.
+      Status.thinking
+          when !app.isSending && (app.trouble.isNotEmpty || wait.isNotEmpty) =>
+        _waiting(
+          r.id,
+          [app.trouble, wait].where((w) => w.isNotEmpty).join(' '),
+        ),
+      Status.thinking => WorkPanel(app: app, repairId: r.id),
+      _ => null,
+    };
+  }
+
+  Widget _waiting(String id, String words) => Notice(
+    words,
+    bad: true,
+    action: 'Try again',
+    onAction: () {
+      app.askAgain(id);
+      unawaited(app.sync());
+    },
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

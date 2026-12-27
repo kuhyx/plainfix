@@ -48,13 +48,23 @@ sealed class Reply {
   /// Research notes to keep for later turns; empty keeps the old ones.
   final String notes;
 
-  /// [repair] once this reply is in.
-  Repair applyTo(Repair repair, DateTime at);
+  /// [repair] once this reply is in. [by] names who on the phone wrote it.
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by});
+
+  Json toJson();
+
+  Json _json(String kind, String message, [Json more = const {}]) => {
+    'kind': kind,
+    'message': message,
+    'notes': notes,
+    ...more,
+  };
 
   Repair _say(
     Repair repair,
     DateTime at,
     String text, {
+    PhoneBy? by,
     Status? status,
     List<Question> questions = const [],
     Guide? guide,
@@ -67,6 +77,7 @@ sealed class Reply {
     status: status ?? (repair.guide == null ? Status.asking : Status.ready),
     error: '',
     guide: guide,
+    guideBy: by,
     ticks: ticks,
     pictures: pictures,
     pictureError: pictures == null ? null : '',
@@ -82,6 +93,7 @@ sealed class Reply {
           questions: questions,
           verdict: verdict,
           step: step,
+          by: by,
         ),
     ],
   );
@@ -95,10 +107,16 @@ class AskReply extends Reply {
   final List<Question> questions;
 
   @override
-  Repair applyTo(Repair repair, DateTime at) => _say(
+  Json toJson() => _json('ask', message, {
+    'questions': [for (final q in questions) q.toJson()],
+  });
+
+  @override
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by}) => _say(
     repair,
     at,
     message,
+    by: by,
     questions: questions,
     status: repair.guide == null ? Status.asking : Status.ready,
   );
@@ -113,10 +131,16 @@ class GuideReply extends Reply {
   GuideReply withBrokenRules(List<String> rules) =>
       GuideReply(guide.withBrokenRules(rules), message: message, notes: notes);
 
+  GuideReply get asGuess =>
+      GuideReply(guide.asGuess, message: message, notes: notes);
+
+  @override
+  Json toJson() => _json('guide', message, {'guide': guide.toJson()});
+
   /// Steps done so far stay done as far as the new guide starts the same.
   /// Pictures move along with their steps.
   @override
-  Repair applyTo(Repair repair, DateTime at) {
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by}) {
     final old = repair.guide?.steps ?? const [];
     var same = 0;
     while (same < old.length &&
@@ -127,7 +151,12 @@ class GuideReply extends Reply {
     return _say(
       repair,
       at,
-      message,
+      // An answer of the phone, and one to the small model's, leaves its mark
+      // in the talk: that is how it is known to have come.
+      message.isEmpty && (by != null || repair.endsSmall)
+          ? 'The guide is ready.'
+          : message,
+      by: by,
       status: Status.ready,
       guide: guide,
       ticks: repair.ticks.where((i) => i < same).toSet(),
@@ -167,8 +196,11 @@ class StopReply extends Reply {
   final String message;
 
   @override
-  Repair applyTo(Repair repair, DateTime at) =>
-      _say(repair, at, message, status: Status.stopped);
+  Json toJson() => _json('stop', message);
+
+  @override
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by}) =>
+      _say(repair, at, message, by: by, status: Status.stopped);
 }
 
 /// Whether the user really did a step, judged from what they sent.
@@ -179,12 +211,16 @@ class CheckReply extends Reply {
   final Verdict verdict;
 
   @override
-  Repair applyTo(Repair repair, DateTime at) {
+  Json toJson() => _json('check', message, {'verdict': verdict.name});
+
+  @override
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by}) {
     final step = repair.messages.lastWhere((m) => m.fromUser).step;
     return _say(
       repair,
       at,
       message,
+      by: by,
       verdict: verdict,
       step: step,
       ticks: step == null
@@ -204,10 +240,14 @@ class TalkReply extends Reply {
   final String message;
 
   @override
-  Repair applyTo(Repair repair, DateTime at) => _say(
+  Json toJson() => _json('talk', message);
+
+  @override
+  Repair applyTo(Repair repair, DateTime at, {PhoneBy? by}) => _say(
     repair,
     at,
     message,
+    by: by,
     step: repair.messages.lastWhere((m) => m.fromUser).step,
   );
 }

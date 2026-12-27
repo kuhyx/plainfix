@@ -6,6 +6,7 @@ import '../core/guide.dart';
 import '../core/ops.dart';
 import '../core/repair.dart';
 import 'composer.dart';
+import 'by_label.dart';
 import 'controller.dart';
 import 'plain_text.dart';
 import 'step_picture.dart';
@@ -108,6 +109,7 @@ class _GuideViewState extends State<GuideView> {
       Text('What is wrong', style: text.titleMedium),
       _plain(_guide.cause),
       Text(_guide.sureness.line),
+      if (widget.repair.guideBy case final by?) ByLabel(by),
       if (_guide.brokenRules.isNotEmpty)
         const Text('Some words in this guide may be hard.'),
       _gap,

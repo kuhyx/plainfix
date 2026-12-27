@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_claude/phone_claude.dart';
 
 import 'app/app.dart';
 import 'app/controller.dart';
@@ -13,6 +14,7 @@ Future<void> main() async {
     store: await openStore(),
     rules: PlainRules(plainWords),
     stayAwake: stayAwake,
+    phone: PhoneClaude.instance,
   );
   await app.load();
   runApp(PlainfixApp(app: app));

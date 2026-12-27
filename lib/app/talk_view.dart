@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/ops.dart';
 import '../core/prompt.dart';
 import '../core/repair.dart';
+import 'by_label.dart';
 import 'composer.dart';
 import 'controller.dart';
 
@@ -20,8 +21,18 @@ class TalkView extends StatelessWidget {
     padding: const EdgeInsets.all(AppSpacing.md),
     children: [
       for (final m in repair.messages) _Bubble(app, repair, m),
+      // Said by the small model: Claude can still look at it.
+      if (repair.endsSmall && repair.status != Status.thinking)
+        OutlinedButton.icon(
+          onPressed: () =>
+              app.act(RetryTurn(repairId: repair.id, at: app.now().toUtc())),
+          icon: const Icon(Icons.fact_check_outlined),
+          label: const Text('Let Claude answer'),
+        ),
       const SizedBox(height: AppSpacing.md),
-      if (repair.status == Status.thinking && app.byHand(repair.id))
+      if (repair.status == Status.thinking &&
+          app.byHand(repair.id) &&
+          !app.isOnPhone(repair.id))
         HandPanel(app: app, repair: repair)
       else
         Composer(
@@ -66,6 +77,7 @@ class _Bubble extends StatelessWidget {
           for (final (i, q) in message.questions.indexed)
             Text('${i + 1}. ${q.text}'),
           for (final m in message.media) MediaThumb(app, repair.id, m),
+          if (message.by case final by?) ByLabel(by),
         ],
       ),
     );
