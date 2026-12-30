@@ -63,7 +63,7 @@ class PhoneDesk {
   String trouble(String id) => _said[id]?.text ?? '';
 
   /// Where the phone's turn on repair [id] stands, in one line.
-  String line(String id) => _running?.id == id ? _line : 'Asks the phone';
+  String line(String id) => _running?.id == id ? _line : 'Asking';
 
   /// Finds out whether there is a phone.
   Future<bool> look() async {
@@ -119,7 +119,7 @@ class PhoneDesk {
       _line = line;
       changed();
     });
-    _line = 'Asks the phone';
+    _line = 'Asking';
     _running = (id: id, turn: run);
     try {
       final done = await run.run();
@@ -160,44 +160,18 @@ class PhoneDesk {
   void _give(String id, Exception e) {
     final failed = e is PhoneClaudeException ? e : null;
     final (text, wait) = switch (failed?.code) {
-      null => ('The answer of the phone could not be read.', null),
-      'limit' => (
-        'Claude on the phone is at its limit. Wait for it, or turn your PC on.',
-        _until(failed!.resetsAt),
-      ),
-      'offline' => (
-        'The phone has no internet for Claude. Turn on Wi-Fi or mobile data.',
-        const Duration(minutes: 2),
-      ),
-      'busy_update' || 'disconnected' => (
-        'Claude on the phone is away for a moment. It is asked again soon.',
-        const Duration(minutes: 1),
-      ),
-      'not_logged_in' => (
-        'Claude on the phone is not signed in. Open the claude-phone app and '
-            'sign in.',
-        const Duration(minutes: 5),
-      ),
-      'not_set_up' => (
-        'Claude on the phone is not set up yet. Open the claude-phone app and '
-            'set it up.',
-        const Duration(minutes: 5),
-      ),
+      null => ('Unreadable', null),
+      'limit' => ('Limit', _until(failed!.resetsAt)),
+      'offline' => ('Offline', const Duration(minutes: 2)),
+      'busy_update' || 'disconnected' => ('Busy', const Duration(minutes: 1)),
+      'not_logged_in' => ('Login: claude-phone', const Duration(minutes: 5)),
+      'not_set_up' => ('Setup: claude-phone', const Duration(minutes: 5)),
       'no_local_model' => (
-        'The small model is not on the phone yet. Open the claude-phone app '
-            'and download it.',
+        'Download: claude-phone',
         const Duration(minutes: 10),
       ),
-      'not_allowed' => (
-        'Claude on the phone does not let this app ask. Install the newest '
-            'claude-phone and Plainfix.',
-        null,
-      ),
-      _ => (
-        'Claude on the phone could not answer. Turn your PC on to get the '
-            'answer.',
-        null,
-      ),
+      'not_allowed' => ('Update: claude-phone', null),
+      _ => ('Failed: ${failed!.code}', null),
     };
     _said.remove(id)?.retry?.cancel();
     _said[id] = (

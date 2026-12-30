@@ -31,22 +31,31 @@ class StepPicture extends StatelessWidget {
     // Only a PC draws.
     if (app.byHand(repair.id)) return const SizedBox.shrink();
     if (repair.isDrawing) {
-      return const _Frame(_Wait('Claude draws this step. It takes a while.'));
+      return const _Frame(_Wait('Drawing'));
     }
     // A guide from the phone that the PC has not taken up yet.
     if (repair.guideBy != null && repair.wantsPictures) {
-      return const Text('Your PC draws this step later.');
+      return const Row(
+        spacing: AppSpacing.sm,
+        children: [Icon(Icons.schedule), Icon(Icons.draw_outlined), Text('PC')],
+      );
     }
     if (repair.pictureError.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('No picture. ${repair.pictureError}'),
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            const Icon(Icons.error_outline),
+            Flexible(child: Text(repair.pictureError)),
+          ],
+        ),
         TextButton.icon(
           onPressed: () =>
               app.act(RetryTurn(repairId: repair.id, at: app.now().toUtc())),
           icon: const Icon(Icons.refresh),
-          label: const Text('Draw again'),
+          label: const Text('Redraw'),
         ),
       ],
     );
@@ -128,7 +137,7 @@ class _LoadedState extends State<_Loaded> {
         );
       }
       if (loaded.connectionState != ConnectionState.done) {
-        return const _Wait('Loads the picture');
+        return const _Wait('Loading');
       }
       return Center(
         child: TextButton.icon(
@@ -136,7 +145,7 @@ class _LoadedState extends State<_Loaded> {
             _bytes = _load();
           }),
           icon: const Icon(Icons.refresh),
-          label: const Text('Load the picture'),
+          label: const Text('Reload'),
         ),
       );
     },

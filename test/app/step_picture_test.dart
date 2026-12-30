@@ -39,7 +39,7 @@ void main() {
 
   testWidgets('holds the place while Claude draws, then shows it', (t) async {
     await open(t, aRepair(pictures: {}));
-    expect(find.textContaining('Claude draws this step'), findsOne);
+    expect(find.text('Drawing'), findsOne);
     final place = t.getSize(find.byType(AspectRatio));
     expect(place.aspectRatio, closeTo(4 / 3, 0.01));
 
@@ -48,7 +48,7 @@ void main() {
       ..repairs['repair-1'] = aRepair(pictures: {0: file});
     await app.sync();
     await t.pump();
-    expect(find.text('Loads the picture'), findsOne);
+    expect(find.text('Loading'), findsOne);
     await t.pump();
     expect(find.byType(Image), findsOne);
     expect(t.getSize(find.byType(AspectRatio)), place);
@@ -64,18 +64,18 @@ void main() {
     await open(t, aRepair(pictures: {0: file, 1: 'step-2-7.png'}));
     await t.pumpAndSettle();
     pc.files[file] = _png;
-    await tap(t, 'Load the picture');
+    await tap(t, 'Reload');
     expect(find.byType(Image), findsOne);
     await unlink(t, app);
   });
 
   testWidgets('tells why there is none, and has it drawn again', (t) async {
     await open(t, aRepair(pictures: {}, pictureError: 'Your plan is used up.'));
-    expect(find.text('No picture. Your plan is used up.'), findsOne);
-    await t.tap(find.text('Draw again'));
+    expect(find.text('Your plan is used up.'), findsOne);
+    await t.tap(find.text('Redraw'));
     await t.pump();
     expect(app.repair('repair-1')!.isDrawing, isTrue);
-    expect(find.textContaining('Claude draws this step'), findsOne);
+    expect(find.text('Drawing'), findsOne);
     await unlink(t, app);
   });
 

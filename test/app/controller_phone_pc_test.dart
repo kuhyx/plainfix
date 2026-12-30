@@ -76,7 +76,7 @@ void main() {
     await app.load();
     await settle();
     expect(phone.asks, isEmpty);
-    expect(app.waitWords(repairId), contains('may have begun'));
+    expect(app.waitWords(repairId), contains('Offline: PC'));
   });
 
   test('a PC too old for the answer gets it later', () async {
@@ -99,15 +99,15 @@ void main() {
 
   test('each way the phone fails is told and tried again in time', () {
     for (final (code, words, wait) in [
-      ('limit', 'at its limit', const Duration(minutes: 30)),
-      ('offline', 'no internet', const Duration(minutes: 2)),
-      ('busy_update', 'away', const Duration(minutes: 1)),
-      ('disconnected', 'away', const Duration(minutes: 1)),
-      ('not_logged_in', 'not signed in', const Duration(minutes: 5)),
-      ('not_set_up', 'not set up', const Duration(minutes: 5)),
-      ('no_local_model', 'small model', const Duration(minutes: 10)),
-      ('model_error', 'could not answer. Turn your PC on', null),
-      ('not_allowed', 'Install the newest', null),
+      ('limit', 'Limit', const Duration(minutes: 30)),
+      ('offline', 'Offline', const Duration(minutes: 2)),
+      ('busy_update', 'Busy', const Duration(minutes: 1)),
+      ('disconnected', 'Busy', const Duration(minutes: 1)),
+      ('not_logged_in', 'Login', const Duration(minutes: 5)),
+      ('not_set_up', 'Setup', const Duration(minutes: 5)),
+      ('no_local_model', 'Download', const Duration(minutes: 10)),
+      ('model_error', 'Failed: model_error', null),
+      ('not_allowed', 'Update', null),
     ]) {
       fakeAsync((time) {
         final phone = FakePhoneClaude()
@@ -150,10 +150,7 @@ void main() {
     final app = controller(phone: phone);
     await app.act(newRepair());
     await settle();
-    expect(
-      app.waitWords(repairId),
-      'The answer of the phone could not be read.',
-    );
+    expect(app.waitWords(repairId), 'Unreadable');
     expect(app.repair(repairId)!.status, Status.thinking);
   });
 

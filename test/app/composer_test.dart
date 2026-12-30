@@ -63,7 +63,7 @@ void main() {
     FakePicker().next = [FakePicker.file('a.exe'), FakePicker.file('b.jpg')];
     await open(t);
     await tap(t, 'Files');
-    expect(find.text('This kind of file does not work here.'), findsOne);
+    expect(find.text('Unsupported'), findsOne);
     expect(find.byType(InputChip), findsOne);
   });
 
@@ -71,7 +71,7 @@ void main() {
     FakePicker().broken = true;
     await open(t);
     await tap(t, 'Photo');
-    expect(find.textContaining('No file was added'), findsOne);
+    expect(find.textContaining('Failed'), findsOne);
   });
 
   testWidgets('has no camera buttons where there is no camera', (t) async {

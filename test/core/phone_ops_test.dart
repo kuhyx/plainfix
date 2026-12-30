@@ -120,10 +120,7 @@ void main() {
     expect(after.guideBy, isNull);
     expect(after.ticks, {0});
     expect(after.status, Status.ready);
-    expect(
-      after.messages[1].text,
-      'The phone made a guide too. The guide you see is from your PC.',
-    );
+    expect(after.messages[1].text, 'Superseded');
     final talk = answered(
       const TalkReply('Yes.'),
       seen: {'first'},
@@ -143,7 +140,7 @@ void main() {
       expect(after.status, onPc.status);
       expect(after.guide, isNull);
       expect(after.messages.last.text, 'Gas.');
-      expect(after.messages[1].text, contains('It is not used.'));
+      expect(after.messages[1].text, contains('Ignored'));
     }
   });
 

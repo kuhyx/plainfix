@@ -100,16 +100,15 @@ class HostClient {
     } on Exception {
       throw HostTrouble(
         address.isThisDevice
-            ? 'Your PC does not answer. The address ${address.url.host} works '
-                  'only on the PC itself or over a USB cable.'
-            : 'Your PC does not answer.',
+            ? 'Unreachable: ${address.url.host} (USB)'
+            : 'Unreachable',
       );
     }
     return switch (response.statusCode) {
       200 || 404 => response,
       400 => throw Refused(response.body),
-      401 => throw const HostTrouble('The code is wrong.'),
-      final code => throw HostTrouble('Your PC has a fault ($code).'),
+      401 => throw const HostTrouble('Unauthorized'),
+      final code => throw HostTrouble('Fault: $code'),
     };
   }
 

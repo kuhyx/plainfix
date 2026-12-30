@@ -8,6 +8,7 @@ import '../core/reply.dart';
 import '../core/turn.dart';
 import '../core/work.dart';
 import '../rules/plain_rules.dart';
+import 'claude_cli.dart';
 import 'lasting_run.dart';
 import 'media_prep.dart';
 import 'repair_store.dart';
@@ -118,7 +119,7 @@ class RepairHost {
         change = (latest) => latest.copyWith(
           updatedAt: now().toUtc(),
           status: Status.failed,
-          error: '$e',
+          error: e is ClaudeFailure ? e.message : 'Failed: $e',
         );
       }
       // The user may have ticked, written or deleted while Claude worked.
@@ -144,22 +145,18 @@ class RepairHost {
     final told = <String, String>{};
     final media = [...repair.messages.expand((m) => m.media)];
     for (final (i, m) in media.indexed) {
-      doing(
-        'Gets your files ready: ${m.kind.name}, ${i + 1} of ${media.length}',
-      );
+      doing('Preparing: ${m.kind.name} ${i + 1}/${media.length}');
       told[m.id] = await prep.describe(m, folder);
     }
-    doing('Hands it all to Claude');
+    doing('Sending');
     return askUntilGood(
       buildPrompt(repair, describe: (m) => told[m.id]!, today: now()),
       rules: rules,
       fixRounds: fixRounds,
       ask: (prompt, round) =>
           ask(prompt, folder: folder, log: log, run: _run(repair.id, round)),
-      onFix: (problems, round, rounds) => doing(
-        'Sends hard words back to Claude: $problems left, '
-        'try $round of $rounds',
-      ),
+      onFix: (problems, round, rounds) =>
+          doing('Rewording: $problems, $round/$rounds'),
     );
   }
 }

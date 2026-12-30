@@ -35,23 +35,30 @@ class BuyView extends StatelessWidget {
     if (guide.parts.isEmpty) {
       return const EmptyState(
         icon: Icons.shopping_basket_outlined,
-        title: 'Nothing to get',
-        message: 'This guide names no parts or tools.',
+        title: 'Nothing',
+        message: '',
       );
     }
     final missing = repair.missing;
+    final needed = guide.parts.where((p) => !p.optional).length;
     final total = totalPrice(missing);
     final style = Theme.of(context).textTheme.titleMedium;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(
-          missing.isEmpty
-              ? 'You have all you need.'
-              : 'Still to get: ${missing.length}',
-          style: style,
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            Icon(
+              missing.isEmpty
+                  ? Icons.check_circle_outline
+                  : Icons.shopping_basket_outlined,
+            ),
+            if (needed > 0)
+              Text('${needed - missing.length}/$needed', style: style),
+            if (total.isNotEmpty) Text('≈ $total', style: style),
+          ],
         ),
-        if (total.isNotEmpty) Text('About $total in all', style: style),
         for (final p in guide.parts)
           _PartCard(
             p,
@@ -101,7 +108,7 @@ class _PartCard extends StatelessWidget {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('I have it'),
+            title: const Text('Have'),
             value: have,
             onChanged: (now) => onHave(now!),
           ),
@@ -119,7 +126,7 @@ class _PartCard extends StatelessWidget {
       SelectableText(part.exactName),
       Text(
         price == null
-            ? 'No price found'
+            ? 'Unpriced'
             : [
                 '${price.toStringAsFixed(2)} ${part.currency}',
                 if (part.shop.isNotEmpty) part.shop,
@@ -128,17 +135,17 @@ class _PartCard extends StatelessWidget {
       ),
       if (price != null && !part.seen)
         Text(
-          'Price not checked in the shop',
+          'Unchecked',
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
-      if (part.optional) const Text('You can do without it.'),
+      if (part.optional) const Text('Optional'),
       OutlinedButton.icon(
         onPressed: () => launchUrl(
           link ?? Uri.https('www.google.com', '/search', {'q': part.exactName}),
           mode: LaunchMode.externalApplication,
         ),
         icon: const Icon(Icons.open_in_new),
-        label: Text(link == null ? 'Search the web' : 'Open the shop'),
+        label: Text(link == null ? 'Search' : 'Shop'),
       ),
     ];
   }

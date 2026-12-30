@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_claude/phone_claude.dart';
 import 'package:phone_claude/testing.dart';
-import 'package:plainfix/app/by_label.dart';
 import 'package:plainfix/app/controller.dart';
 import 'package:plainfix/app/repair_screen.dart';
 import 'package:plainfix/app/step_picture.dart';
@@ -32,10 +31,6 @@ Future<void> open(WidgetTester tester, AppController app) async {
   await turns(tester);
 }
 
-/// [name] in the line that says who answered (the talk also has it as a title).
-Finder byLine(String name) =>
-    find.descendant(of: find.byType(ByLabel), matching: find.text(name));
-
 /// Takes the screen and the app down, so that no timer outlives the test.
 Future<void> shut(WidgetTester tester, AppController app) async {
   await tester.pumpWidget(const SizedBox());
@@ -43,22 +38,31 @@ Future<void> shut(WidgetTester tester, AppController app) async {
   await tester.pump(const Duration(seconds: 2));
 }
 
+/// The word of the "who answered" label.
+Finder byLabel(String word) => find.descendant(
+  of: find.byType(AnsweredByLabel),
+  matching: find.text(word),
+);
+
 void main() {
   testWidgets('the phone at work, then its answer by name', (tester) async {
     final held = heldPhone();
     final app = controller(phone: held.phone, closes: false);
     await app.act(newRepair());
     await open(tester, app);
-    expect(
-      find.text('Only your PC can look at videos and draw the steps.'),
-      findsOneWidget,
-    );
-    expect(find.text('Copy for Claude'), findsNothing);
+    expect(find.text('PC'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
 
     held.waits.last.complete(byClaude);
     await turns(tester);
-    expect(byLine('Claude'), findsOneWidget);
-    expect(find.text('Let Claude answer'), findsNothing);
+    expect(byLabel('Claude'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Claude'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+      findsNothing,
+    );
     final words = [for (final m in app.repair(repairId)!.messages) m];
     expect(words.last.by, PhoneBy.claude);
     expect(inWords(app.repair(repairId)!), contains('Claude on the phone'));
@@ -72,12 +76,18 @@ void main() {
     );
     await app.act(newRepair());
     await open(tester, app);
-    expect(find.text('Check'), findsOneWidget);
+    expect(byLabel('Check'), findsOneWidget);
     expect(
       inWords(app.repair(repairId)!),
       contains('the small model on the phone, check it'),
     );
-    await tap2(tester, 'Let Claude answer');
+    await tap2(
+      tester,
+      find.ancestor(
+        of: find.text('Claude'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
     expect(app.repair(repairId)!.messages, isNotEmpty);
     await shut(tester, app);
   });
@@ -87,21 +97,18 @@ void main() {
     final app = controller(phone: phone, closes: false);
     await app.act(newRepair());
     await open(tester, app);
-    expect(
-      find.textContaining('Claude on the phone is at its limit.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Limit'), findsOneWidget);
     phone.error = null;
     phone.answer = byClaude;
-    await tap2(tester, 'Try again');
-    expect(byLine('Claude'), findsOneWidget);
+    await tap2(tester, find.text('Retry'));
+    expect(byLabel('Claude'), findsOneWidget);
     await shut(tester, app);
   });
 
   testWidgets('a stop says who on the phone gave it', (tester) async {
     for (final (by, words) in [
-      (PhoneBy.small, 'The small model on the phone said this, not Claude.'),
-      (PhoneBy.claude, 'Claude on the phone said this.'),
+      (PhoneBy.small, 'Check'),
+      (PhoneBy.claude, 'Claude'),
     ]) {
       final stopped = const StopReply('Gas.')
           .applyTo(aRepair(noGuide: true), t0, by: by);
@@ -113,10 +120,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(
-        find.textContaining('Do not fix this at home. Gas. $words'),
-        findsOneWidget,
-      );
+      expect(find.text('Unsafe: Gas.'), findsOneWidget);
+      // The stop notice names it, and so does the message in the talk.
+      expect(byLabel(words), findsNWidgets(2));
       await tester.pumpWidget(const SizedBox());
       await unlink(tester, app);
     }
@@ -128,7 +134,7 @@ void main() {
     final pc = FakePc()..repairs[guided.id] = guided;
     final app = await linked(pc);
     await show(tester, StepPicture(app: app, repair: guided, step: 0));
-    expect(find.text('Your PC draws this step later.'), findsOneWidget);
+    expect(find.text('PC'), findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -136,15 +142,14 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Claude'), findsWidgets);
+    expect(byLabel('Claude'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await unlink(tester, app);
   });
 }
 
 /// As [tap], where a moving line would never come to rest.
-Future<void> tap2(WidgetTester tester, String target) async {
-  final finder = find.text(target);
+Future<void> tap2(WidgetTester tester, Finder finder) async {
   await Scrollable.maybeOf(tester.element(finder))?.position
       .ensureVisible(tester.renderObject(finder), alignment: 0.5);
   await tester.pump();

@@ -102,7 +102,7 @@ class ClaudeCli {
     );
     final turn = _Turn(log, effort);
     final timer = Timer(timeout, () {
-      turn.failure ??= 'Claude took more than ${timeout.inMinutes} minutes.';
+      turn.failure ??= 'Timeout: ${timeout.inMinutes} min';
       run.kill();
     });
     try {
@@ -120,17 +120,9 @@ class ClaudeCli {
     final said = _cut(run.errors, 300);
     // What the shell answers when it cannot start a program.
     if (code == 126 || code == 127) {
-      throw ClaudeFailure(
-        'The "$executable" program did not start '
-        '(${said.split(': ').last}). Install Claude Code on this PC and sign '
-        'in with your plan.',
-      );
+      throw ClaudeFailure('Install: $executable (${said.split(': ').last})');
     }
-    throw ClaudeFailure(
-      code == null
-          ? 'Claude was cut off before it had an answer.'
-          : 'Claude ended with code $code and no answer. $said'.trim(),
-    );
+    throw ClaudeFailure(code == null ? 'Cutoff' : 'Exit: $code $said'.trim());
   }
 }
 
@@ -164,9 +156,7 @@ class _Turn {
       case 'system' when e['subtype'] == 'init':
         final key = e['apiKeySource'] ?? 'none';
         if (key != 'none') {
-          failure =
-              'Claude would bill an API key ($key), not your plan. '
-              'Run "claude" and sign in with your plan.';
+          failure = 'Login: claude ($key)';
         }
         log.by =
             '${modelName(e['model'] as String? ?? 'Claude')}, '
@@ -175,10 +165,9 @@ class _Turn {
         final info = (e['rate_limit_info'] as Map? ?? {})
             .cast<String, Object?>();
         if (info.flag('isUsingOverage')) {
-          failure =
-              'Your plan is used up and Claude would bill extra. Stopped.';
+          failure = 'Quota: extra';
         } else if (info['status'] == 'rejected') {
-          failure = 'Your plan is used up${_until(info['resetsAt'])}.';
+          failure = 'Quota${_until(info['resetsAt'])}';
         }
       case 'stream_event':
         _live((e['event'] as Map? ?? {}).cast());
@@ -192,8 +181,7 @@ class _Turn {
       case 'result':
         final text = e['result'];
         if (e['is_error'] == true || text is! String) {
-          failure ??=
-              'Claude could not finish: ${_cut('${text ?? e['subtype']}', 300)}';
+          failure ??= 'Unfinished: ${_cut('${text ?? e['subtype']}', 300)}';
         } else {
           answer = text;
         }
@@ -201,14 +189,14 @@ class _Turn {
   }
 
   static String _until(Object? epoch) => epoch is int
-      ? ' until ${DateTime.fromMillisecondsSinceEpoch(epoch * 1000).toString().substring(0, 16)}'
+      ? ': ${DateTime.fromMillisecondsSinceEpoch(epoch * 1000).toString().substring(0, 16)}'
       : '';
 
   void _tool(Json tool) {
     final input = (tool['input'] as Map? ?? {}).cast<String, Object?>();
     switch (tool['name']) {
       case 'Read':
-        log.put(StepKind.look, 'Looks at your files');
+        log.put(StepKind.look, 'Looks');
       case 'WebSearch':
         log.put(StepKind.search, 'Searches: ${input['query']}');
       case 'WebFetch':
@@ -216,7 +204,7 @@ class _Turn {
         final site = Uri.tryParse(url)?.host ?? '';
         log.put(
           StepKind.read,
-          'Reads ${site.isEmpty ? 'a web page' : site}',
+          'Reads ${site.isEmpty ? 'web' : site}',
           text: url,
         );
     }
@@ -250,10 +238,7 @@ class _Turn {
             if (text.isEmpty) return;
             // The answer itself is JSON, no use to a reader.
             if (text.startsWith(RegExp('[{`]'))) {
-              _note(
-                StepKind.write,
-                'Writes its answer (${text.length} letters)',
-              );
+              _note(StepKind.write, 'Writes (${text.length})');
             } else {
               _note(StepKind.say, 'Says', text: text);
             }

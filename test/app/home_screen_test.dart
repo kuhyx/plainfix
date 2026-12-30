@@ -18,23 +18,23 @@ void main() {
         statusLine(r, byHand: byHand, stage: 'Reads ifixit.com');
     final thinking = aRepair(status: Status.thinking);
     expect(line(thinking), 'Reads ifixit.com');
-    expect(line(thinking, byHand: true), 'Your turn: take it to Claude');
-    expect(line(aRepair(status: Status.asking)), 'Claude asks you something');
-    expect(line(aRepair(ticks: {0})), '1 of 2 steps done');
-    expect(line(aRepair(ticks: {0, 1})), 'All steps are done');
-    expect(line(aRepair(status: Status.stopped)), 'Do not fix this at home');
-    expect(line(aRepair(status: Status.failed)), 'Something went wrong');
+    expect(line(thinking, byHand: true), 'Copy');
+    expect(line(aRepair(status: Status.asking)), 'Question');
+    expect(line(aRepair(ticks: {0})), '1/2');
+    expect(line(aRepair(ticks: {0, 1})), 'Done');
+    expect(line(aRepair(status: Status.stopped)), 'Unsafe');
+    expect(line(aRepair(status: Status.failed)), 'Failed');
   });
 
   testWidgets('starts a repair from all the user knows', (t) async {
     FakePicker();
     final app = controller();
     await t.pumpWidget(PlainfixApp(app: app));
-    await tap(t, 'New repair');
-    await type(t, 'What is wrong?', ' The port is dead. ');
-    await type(t, 'What is it?', 'HP 840');
-    await type(t, 'Serial number', 'S1');
-    await type(t, 'What else do you know?', 'Poland');
+    await tap(t, 'Repair');
+    await type(t, 'Problem', ' The port is dead. ');
+    await type(t, 'Item', 'HP 840');
+    await type(t, 'Serial', 'S1');
+    await type(t, 'Notes', 'Poland');
     await tap(t, 'Photo');
     await tap(t, 'Start');
 
@@ -58,18 +58,18 @@ void main() {
   testWidgets('leaving the form starts nothing', (t) async {
     final app = controller();
     await show(t, HomeScreen(app: app));
-    await tap(t, 'New repair');
+    await tap(t, 'Repair');
     expect(find.byType(NewRepairScreen), findsOne);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(app.repairs, isEmpty);
-    expect(find.text('New repair'), findsOne);
+    expect(find.text('Repair'), findsOne);
   });
 
   testWidgets('opens a sample guide', (t) async {
     final app = controller();
     await show(t, HomeScreen(app: app));
-    await tap(t, 'See a sample');
+    await tap(t, 'Sample');
     expect(find.byType(RepairScreen), findsOne);
     expect(find.text('The hinge pins have no oil.'), findsOne);
     expect(find.text('Loud door'), findsOne);
@@ -98,13 +98,13 @@ void main() {
     ]) {
       expect(find.byIcon(icon), findsOne);
     }
-    await tap(t, 'All steps are done');
+    await tap(t, 'Done');
     expect(find.byType(RepairScreen), findsOne);
   });
 
   testWidgets('offers to link a PC', (t) async {
     await show(t, HomeScreen(app: controller()));
-    await tap(t, 'Link a PC');
+    await tap(t, 'Link');
     expect(find.byType(SettingsScreen), findsOne);
     await t.pageBack();
     await t.pumpAndSettle();
@@ -114,7 +114,7 @@ void main() {
 
   testWidgets('does not speak of a PC where none can be linked', (t) async {
     await show(t, HomeScreen(app: controller(), canLink: false));
-    expect(find.text('Link a PC'), findsNothing);
+    expect(find.text('Link'), findsNothing);
     expect(find.byIcon(Icons.computer), findsNothing);
   });
 
@@ -127,8 +127,8 @@ void main() {
     await show(t, HomeScreen(app: app));
     expect(find.text(app.trouble), findsOne);
     pc.down = false;
-    await tap(t, 'Try again');
-    expect(find.text('Try again'), findsNothing);
+    await tap(t, 'Retry');
+    expect(find.text('Retry'), findsNothing);
     await unlink(t, app);
   });
 }

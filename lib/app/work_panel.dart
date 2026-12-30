@@ -110,7 +110,7 @@ class _WorkPanelState extends State<WorkPanel> {
                 if (steps.isNotEmpty)
                   IconButton(
                     onPressed: () => setState(() => _open = !_open),
-                    tooltip: _open ? 'Show less' : 'Show all Claude does',
+                    tooltip: _open ? 'Less' : 'More',
                     icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
                   ),
               ],
@@ -124,9 +124,13 @@ class _WorkPanelState extends State<WorkPanel> {
                 AppSpacing.md,
                 AppSpacing.sm,
               ),
-              child: Text(
-                'Only your PC can look at videos and draw the steps.',
-                style: text.bodySmall,
+              child: Row(
+                spacing: AppSpacing.sm,
+                children: [
+                  const Icon(Icons.videocam_off_outlined),
+                  const Icon(Icons.draw_outlined),
+                  Text('PC', style: text.bodySmall),
+                ],
               ),
             ),
           if (_open && steps.isNotEmpty)

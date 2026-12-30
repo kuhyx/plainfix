@@ -12,7 +12,7 @@ void main() {
     await type(t, 'Address', 'pc');
     await type(t, 'Code', 'code');
     await tap(t, 'Link');
-    expect(find.text('Your PC is linked.'), findsOne);
+    expect(find.text('Linked'), findsOne);
     expect(app.host!.url, Uri.parse('http://pc:8790'));
     await tap(t, 'Unlink');
     expect(app.host, isNull);
@@ -22,7 +22,7 @@ void main() {
   testWidgets('asks for the address and the code', (t) async {
     await show(t, SettingsScreen(app: controller()));
     await tap(t, 'Link');
-    expect(find.text('Type the address and the code from your PC.'), findsOne);
+    expect(find.text('Incomplete'), findsOne);
   });
 
   testWidgets('tells why the PC cannot be linked', (t) async {
@@ -31,7 +31,7 @@ void main() {
     await type(t, 'Address', 'pc');
     await type(t, 'Code', 'wrong');
     await tap(t, 'Link');
-    expect(find.text('The code is wrong.'), findsOne);
+    expect(find.text('Unauthorized'), findsOne);
     expect(app.host, isNull);
   });
 }

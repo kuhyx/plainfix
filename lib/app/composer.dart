@@ -34,10 +34,10 @@ class MediaField extends StatelessWidget {
       ]);
       if (kept.isNotEmpty) onChanged([...media, ...kept]);
       if (kept.length < files.length && context.mounted) {
-        showError(context, 'This kind of file does not work here.');
+        showError(context, 'Unsupported');
       }
     } on Exception catch (e) {
-      if (context.mounted) showError(context, 'No file was added: $e');
+      if (context.mounted) showError(context, 'Failed: $e');
     }
   }
 

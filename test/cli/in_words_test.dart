@@ -29,7 +29,7 @@ void main() {
     final text = inWords(repair);
     for (final part in [
       'The pictures failed: no room',
-      'The port is bent. This is likely, but not sure.',
+      'The port is bent. (Likely)',
       '! A bent or cut battery can burn.',
       '[ ] new port: The old port is bent.\n'
           '      HP 837846-001 · 12.50 USD · eBay · 2026-12-24 · '

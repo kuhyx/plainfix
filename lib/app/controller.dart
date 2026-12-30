@@ -133,9 +133,9 @@ class AppController extends ChangeNotifier {
   String stage(String id) {
     if (isOnPhone(id)) return _desk.line(id);
     if (_sending?.repairId == id) return _sending!.line;
-    if (_waits(id)) return 'Waits to go to your PC';
+    if (_waits(id)) return 'Queued';
     final now = _progress[id] ?? '';
-    return now.isEmpty ? 'Claude has it. Asks your PC how far it is' : now;
+    return now.isEmpty ? 'Asking' : now;
   }
 
   /// Whether the phone works on repair [id] now.
@@ -147,9 +147,7 @@ class AppController extends ChangeNotifier {
     if (!_desk.isHere || isOnPhone(id)) return '';
     final cut = _host == null || _misses >= 2;
     return [
-      if (_thinks(id) && cut && _mayRun.contains(id))
-        'Your PC may have begun, so the phone does not ask Claude too. Turn '
-            'your PC on to get the answer.',
+      if (_thinks(id) && cut && _mayRun.contains(id)) 'Offline: PC',
       _desk.trouble(id),
     ].where((w) => w.isNotEmpty).join(' ');
   }

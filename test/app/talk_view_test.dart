@@ -51,7 +51,7 @@ void main() {
     expect(find.text('You · step 1'), findsOne);
     expect(find.text('Claude'), findsOne);
     expect(find.text('1. Does it smell?'), findsOne);
-    await type(t, 'Write to Claude', 'No smell.');
+    await type(t, 'Message', 'No smell.');
     await tap(t, 'Send');
     expect(app.repair('repair-1')!.messages.last.text, 'No smell.');
   });
@@ -93,11 +93,11 @@ void main() {
       final copied = watchClipboard(t);
       await open(t, waiting);
       expect(find.text('Send'), findsNothing);
-      await tap(t, 'Copy for Claude');
+      await tap(t, 'Copy');
       expect(copied.single, contains('The port is dead.'));
       await type(
         t,
-        'Paste the answer here',
+        'Answer',
         jsonEncode({
           'kind': 'ask',
           'message': 'Tell me more.',
@@ -106,7 +106,7 @@ void main() {
           ],
         }),
       );
-      await tap(t, 'Use this answer');
+      await tap(t, 'Use');
       expect(app.repair('repair-1')!.status, Status.asking);
       expect(find.text('1. Is it hot?'), findsOne);
       expect(find.text('Send'), findsOne);
@@ -115,15 +115,15 @@ void main() {
     testWidgets('shows the faults of a bad answer', (t) async {
       final copied = watchClipboard(t);
       await open(t, waiting);
-      await type(t, 'Paste the answer here', 'Hello!');
-      await tap(t, 'Use this answer');
-      expect(find.text('Faults in this answer: 1'), findsOne);
-      await tap(t, 'Copy the faults for Claude');
+      await type(t, 'Answer', 'Hello!');
+      await tap(t, 'Use');
+      expect(find.text('Faults: 1'), findsOne);
+      await tap(t, 'Faults');
       expect(copied, hasLength(1));
       // The toast lies on top of the button for a while.
       await t.pump(const Duration(seconds: 10));
       await t.pumpAndSettle();
-      await tap(t, 'Use it as it is');
+      await tap(t, 'Anyway');
       expect(app.repair('repair-1')!.status, Status.thinking);
     });
   });

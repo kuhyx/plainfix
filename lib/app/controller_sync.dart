@@ -44,12 +44,10 @@ extension ControllerSync on AppController {
             // The phone's answer must not get lost, so it all stays here.
             kept.add(id);
             _oldHost.add(id);
-            refused =
-                'Your PC does not take in what the phone answered ($e). On '
-                'the PC, run scripts/install_host.sh.';
+            refused = 'Outdated: scripts/install_host.sh ($e)';
             continue;
           }
-          refused = 'Your PC refused something you did: $e';
+          refused = 'Refused: $e';
         }
         _outbox.removeWhere(op is Batch ? op.ops.contains : (o) => o == op);
         await _save();
@@ -100,7 +98,7 @@ extension ControllerSync on AppController {
       _sending = (
         repairId: op.repairId,
         line:
-            'Sends file ${i + 1} of ${op.media.length} to your PC '
+            'Sending ${i + 1}/${op.media.length} '
             '(${(bytes.length / 1e6).toStringAsFixed(1)} MB)',
       );
       _tell();

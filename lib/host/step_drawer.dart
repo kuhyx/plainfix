@@ -81,7 +81,7 @@ class StepDrawer {
       try {
         await _drawSome(repair);
       } on Exception catch (e) {
-        error = '$e';
+        error = e is ClaudeFailure ? e.message : 'Failed: $e';
       }
       final latest = store.read(id);
       if (latest == null) return;
@@ -151,7 +151,7 @@ class StepDrawer {
       }, faults);
     }
     if (drawn.isEmpty) {
-      throw ClaudeFailure('Claude could not draw it. ${faults.first}');
+      throw ClaudeFailure('Drawing: ${faults.first}');
     }
     _show(repair, drawn);
   }
@@ -181,10 +181,7 @@ class StepDrawer {
         '--width', '$_width', '--output', png.path, file.path, //
       ]);
     } on ProcessException {
-      throw const ClaudeFailure(
-        'Your PC lacks the program "rsvg-convert", which makes the pictures. '
-        'Install it: it comes with librsvg.',
-      );
+      throw const ClaudeFailure('Install: rsvg-convert (librsvg)');
     }
     return result.exitCode == 0
         ? null

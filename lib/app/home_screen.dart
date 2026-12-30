@@ -14,14 +14,13 @@ import 'settings_screen.dart';
 /// Where a repair stands, in one line; [stage] is how far Claude's turn is.
 String statusLine(Repair r, {required bool byHand, required String stage}) =>
     switch (r.status) {
-      Status.thinking when byHand => 'Your turn: take it to Claude',
+      Status.thinking when byHand => 'Copy',
       Status.thinking => stage,
-      Status.asking => 'Claude asks you something',
-      Status.ready when r.isDone => 'All steps are done',
-      Status.ready =>
-        '${r.ticks.length} of ${r.guide!.steps.length} steps done',
-      Status.stopped => 'Do not fix this at home',
-      Status.failed => 'Something went wrong',
+      Status.asking => 'Question',
+      Status.ready when r.isDone => 'Done',
+      Status.ready => '${r.ticks.length}/${r.guide!.steps.length}',
+      Status.stopped => 'Unsafe',
+      Status.failed => 'Failed',
     };
 
 IconData _statusIcon(Repair r) => switch (r.status) {
@@ -77,7 +76,7 @@ class HomeScreen extends StatelessWidget {
             if (canLink)
               IconButton(
                 onPressed: () => _settings(context),
-                tooltip: 'Your PC',
+                tooltip: 'PC',
                 icon: const Icon(Icons.computer),
               ),
             const Padding(
@@ -89,7 +88,7 @@ class HomeScreen extends StatelessWidget {
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _new(context),
           icon: const Icon(Icons.add),
-          label: const Text('New repair'),
+          label: const Text('Repair'),
         ),
         body: SafeArea(
           child: Column(
@@ -98,13 +97,13 @@ class HomeScreen extends StatelessWidget {
                 Notice(
                   app.trouble,
                   bad: true,
-                  action: 'Try again',
+                  action: 'Retry',
                   onAction: app.sync,
                 )
               else if (canLink && app.host == null)
                 Notice(
-                  'No PC is linked. You carry each question to Claude.',
-                  action: 'Link a PC',
+                  'Unlinked',
+                  action: 'Link',
                   onAction: () => _settings(context),
                 ),
               Expanded(
@@ -163,10 +162,10 @@ class _Empty extends StatelessWidget {
       children: [
         const EmptyState(
           icon: Icons.build_outlined,
-          title: 'What broke?',
-          message: 'Show it or tell it. You get a guide in small, plain steps.',
+          title: 'Broken?',
+          message: '',
         ),
-        TextButton(onPressed: onSample, child: const Text('See a sample')),
+        TextButton(onPressed: onSample, child: const Text('Sample')),
       ],
     ),
   );

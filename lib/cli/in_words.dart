@@ -33,7 +33,7 @@ String inWords(Repair repair) {
     else ...[
       '',
       'WHAT IS WRONG',
-      '${guide.cause} ${guide.sureness.line}',
+      '${guide.cause} (${guide.sureness.line})',
       for (final d in guide.dangers) '! ${dangerWarnings[d]}',
       '',
       'WHAT YOU NEED',

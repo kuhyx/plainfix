@@ -58,7 +58,7 @@ void main() {
       expect(ask.prompt, contains('a photo, read a.jpg'));
       expect(ask.prompt, contains('a video that only the PC can show you'));
       expect(ask.prompt, contains('a photo that only the PC can show you'));
-      expect(lines, ['Claude on the phone works on it']);
+      expect(lines, ['Thinking']);
     },
   );
 
@@ -75,7 +75,7 @@ void main() {
       expect(
         lines,
         contains(
-          'Sends hard words back: 1 left, try 1 of '
+          'Simplifying: 1, 1/'
           '${engine == 'local' ? smallFixRounds : maxFixRounds}',
         ),
       );
@@ -134,12 +134,7 @@ void main() {
   test('says in words where the phone stands', () async {
     final phone = _Stages();
     await turn(phone).run();
-    expect(lines, [
-      'Waits for its turn on the phone',
-      'Starts Claude on the phone',
-      'Loads the small model on the phone',
-      'The small model on the phone answers',
-    ]);
+    expect(lines, ['Queued', 'Starting', 'Loading', 'Thinking']);
   });
 }
 

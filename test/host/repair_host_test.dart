@@ -69,10 +69,10 @@ void main() {
     ]);
     expect(h.handle(create())!.status, Status.thinking);
     final log = h.work('repair-1')!;
-    expect(log.line, 'Gets your files ready: photo, 1 of 1');
+    expect(log.line, 'Preparing: photo 1/1');
     await h.idle();
     expect(h.work('repair-1'), isNull);
-    expect(log.steps[1].line, 'Hands it all to Claude');
+    expect(log.steps[1].line, 'Sending');
     expect(prompts.single, contains('a photo, read media/abcd.jpg'));
     final repair = store.read('repair-1')!;
     expect(repair.status, Status.ready);
@@ -89,10 +89,7 @@ void main() {
     await h.idle();
     expect(prompts[1], contains('"remove" is hard'));
     expect(runs.map((r) => r.base.split('/').last), ['0', '1']);
-    expect(
-      log.steps.map((s) => s.line),
-      contains('Sends hard words back to Claude: 1 left, try 1 of 2'),
-    );
+    expect(log.steps.map((s) => s.line), contains('Rewording: 1, 1/2'));
     expect(store.read('repair-1')!.guide!.brokenRules, isEmpty);
   });
 
@@ -119,10 +116,10 @@ void main() {
   });
 
   test('a failure of Claude is shown', () async {
-    final h = host([() => throw const ClaudeFailure('Your plan is used up.')]);
+    final h = host([() => throw const ClaudeFailure('Quota: extra')]);
     h.handle(create());
     await h.idle();
-    expect(store.read('repair-1')!.error, 'Your plan is used up.');
+    expect(store.read('repair-1')!.error, 'Quota: extra');
   });
 
   test('a message sent while Claude works gets its own turn', () async {

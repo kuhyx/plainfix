@@ -9,3 +9,7 @@ kind = "tool"
 build = "scripts/build_site_app.sh"
 dist = "build/site"
 limits = "No link to a PC: you copy each question into your own Claude chat and paste the answer back."
+
+[one_word]
+content = ["lib/app/sample.dart"]
+reason = "the sample repair the app can show: a made-up talk and guide, not UI"

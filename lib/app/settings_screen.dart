@@ -31,13 +31,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _connect() async {
     final host = HostAddress.parse(_address.text, _code.text);
     if (host == null) {
-      showError(context, 'Type the address and the code from your PC.');
+      showError(context, 'Incomplete');
       return;
     }
     setState(() => _busy = true);
     try {
       await widget.app.connect(host);
-      if (mounted) showToast(context, 'Your PC is linked.');
+      if (mounted) showToast(context, 'Linked');
     } on Exception catch (e) {
       if (mounted) showError(context, '$e');
     }
@@ -51,7 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Your PC')),
+    appBar: AppBar(title: const Text('PC')),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -59,11 +59,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
-              const Text(
-                'Claude runs on your PC, on your own Claude plan. Start '
-                'plainfix_host there. It shows an address and a code. Your PC '
-                'and this device must be on the same network, unless your PC '
-                'has an address on the web.',
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.terminal),
+                title: SelectableText('plainfix_host'),
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(

@@ -21,7 +21,7 @@ void main() {
     );
     await t.runAsync(app.main);
     await t.pumpAndSettle();
-    expect(find.text('What broke?'), findsOne);
+    expect(find.text('Broken?'), findsOne);
     expect(asked, ['stop']);
   });
 

@@ -130,12 +130,12 @@ void main() {
     expect(log.steps.map((s) => (s.kind, s.line, s.text)), [
       (StepKind.think, 'Thinks (about 300 words)', 'The fan rubs.'),
       (StepKind.say, 'Says', 'I look it up.'),
-      (StepKind.look, 'Looks at your files', ''),
+      (StepKind.look, 'Looks', ''),
       (StepKind.search, 'Searches: fan noise', ''),
       (StepKind.read, 'Reads ifixit.com', 'https://ifixit.com/x'),
-      (StepKind.read, 'Reads a web page', ''),
+      (StepKind.read, 'Reads web', ''),
       (StepKind.think, 'Thinks', 'Done.'),
-      (StepKind.write, 'Writes its answer (14 letters)', ''),
+      (StepKind.write, 'Writes (14)', ''),
     ]);
   });
 
@@ -144,51 +144,39 @@ void main() {
       '${line({'type': 'system', 'subtype': 'init', 'apiKeySource': 'env'})}\n'
       'exec sleep 20',
     );
-    expect(ask(fake), fails('would bill an API key (env)'));
+    expect(ask(fake), fails('Login: claude (env)'));
   });
 
   test('stops when the plan is used up', () async {
     Future<String> limit(Map<String, Object?> info) =>
         ask(cli(line({'type': 'rate_limit_event', 'rate_limit_info': info})));
-    await expectLater(
-      limit({'isUsingOverage': true}),
-      fails('would bill extra'),
-    );
+    await expectLater(limit({'isUsingOverage': true}), fails('Quota: extra'));
     await expectLater(
       limit({'status': 'rejected', 'resetsAt': 1766600000}),
-      fails('Your plan is used up until 2025-12-2'),
+      fails('Quota: 2025-12-2'),
     );
-    await expectLater(
-      limit({'status': 'rejected'}),
-      fails('Your plan is used up.'),
-    );
+    await expectLater(limit({'status': 'rejected'}), fails('Quota'));
   });
 
   test('says how a turn broke', () async {
     await expectLater(
       ask(cli(line({'type': 'result', 'is_error': true, 'result': 'z' * 400}))),
-      fails('Claude could not finish: ${'z' * 300}…'),
+      fails('Unfinished: ${'z' * 300}…'),
     );
     await expectLater(
       ask(cli(line({'type': 'result', 'subtype': 'error_max_turns'}))),
       fails('error_max_turns'),
     );
-    await expectLater(
-      ask(cli('echo sad >&2; exit 3')),
-      fails('Claude ended with code 3 and no answer. sad'),
-    );
+    await expectLater(ask(cli('echo sad >&2; exit 3')), fails('Exit: 3 sad'));
   });
 
   test('a turn that hangs is cut off', () {
     final fake = cli('exec sleep 20', timeout: const Duration(seconds: 1));
-    expect(ask(fake), fails('took more than 0 minutes'));
+    expect(ask(fake), fails('Timeout: 0 min'));
   });
 
   test('a run that something else ends is told in plain words', () async {
-    final done = expectLater(
-      ask(cli('exec sleep 20')),
-      fails('cut off before it had an answer'),
-    );
+    final done = expectLater(ask(cli('exec sleep 20')), fails('Cutoff'));
     final run = LastingRun('${folder.path}/0');
     while (!run.isAlive) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -199,10 +187,7 @@ void main() {
 
   test('a missing program is told in plain words', () {
     final none = ClaudeCli(systemPrompt: '', executable: '/no/such/claude');
-    expect(
-      ask(none),
-      fails('did not start (No such file or directory). Install'),
-    );
+    expect(ask(none), fails('(No such file or directory)'));
   });
 
   test('Opus 5.6 thinks hard, and lets us read along', () {

@@ -350,9 +350,8 @@ class PhoneAnswered extends RepairOp {
       at: at,
       text: pcAnswered && reply is GuideReply
           ? repair.guide == null
-                ? 'The phone made a guide too. It is not used.'
-                : 'The phone made a guide too. The guide you see is from your '
-                      'PC.'
+                ? 'Ignored'
+                : 'Superseded'
           : said.text,
       questions: said.questions,
       step: said.step,

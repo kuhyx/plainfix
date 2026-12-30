@@ -76,7 +76,7 @@ class SendService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("Gets your question answered")
+            .setContentTitle("Asking")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentIntent(open)
             .build()

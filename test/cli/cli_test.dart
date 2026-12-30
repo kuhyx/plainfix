@@ -243,7 +243,7 @@ void main() {
       await cli(['list'], environment: {...elsewhere, 'PLAINFIX_CODE': 'x'}),
       1,
     );
-    expect(told.single, 'The code is wrong.');
+    expect(told.single, 'Unauthorized');
     expect(await cli(['--help']), 0);
     expect(said.single, contains('Plainfix without a screen'));
     await fails(['dance'], 'Could not find a command', code: 64);

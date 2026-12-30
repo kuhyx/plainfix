@@ -34,8 +34,8 @@ void main() {
   test('each kind of trouble has its own words', () async {
     Matcher trouble(String why) =>
         throwsA(isA<HostTrouble>().having((e) => '$e', 'text', contains(why)));
-    await expectLater(answering(401, '').state(), trouble('code is wrong'));
-    await expectLater(answering(500, '').state(), trouble('fault (500)'));
+    await expectLater(answering(401, '').state(), trouble('Unauthorized'));
+    await expectLater(answering(500, '').state(), trouble('Fault: 500'));
     await expectLater(
       answering(200, '<html>').state(),
       trouble('not a plainfix PC'),
@@ -51,8 +51,8 @@ void main() {
       HostAddress(Uri.parse(url), 'c'),
       MockClient((_) async => throw http.ClientException('no route')),
     ).state().then<Object?>((_) => null, onError: (Object e) => '$e');
-    expect(await why('http://127.0.0.1:8790'), contains('USB cable'));
-    expect(await why('http://pc:8790'), 'Your PC does not answer.');
+    expect(await why('http://127.0.0.1:8790'), contains('USB'));
+    expect(await why('http://pc:8790'), 'Unreachable');
   });
 
   test('a PC that cannot tell what is done gives null', () async {

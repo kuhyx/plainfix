@@ -102,7 +102,7 @@ void main() {
     pc.repairs['repair-1'] = aRepair();
     await app.sync();
     expect(app.repair('repair-1')!.guide, isNotNull);
-    expect(app.stage('none'), contains('Asks your PC how far it is'));
+    expect(app.stage('none'), contains('Asking'));
   });
 
   test('says that files are still on their way to the PC', () async {
@@ -122,11 +122,7 @@ void main() {
     ]);
     await app.act(create(media: media));
     await settle();
-    expect(stages, [
-      'Sends file 1 of 2 to your PC (1.7 MB)',
-      'Sends file 2 of 2 to your PC (0.0 MB)',
-      'Waits to go to your PC',
-    ]);
+    expect(stages, ['Sending 1/2 (1.7 MB)', 'Sending 2/2 (0.0 MB)', 'Queued']);
     expect(pc.calls.where((c) => c.contains('work')), isEmpty);
   });
 
@@ -268,7 +264,7 @@ void main() {
     );
     await settle();
     expect(app.repair('repair-1')!.ticks, {0});
-    expect(app.trouble, 'Your PC does not answer.');
+    expect(app.trouble, 'Unreachable');
     pc.down = false;
     await app.sync();
     expect(app.trouble, '');
@@ -303,7 +299,7 @@ void main() {
     pc.refuse = 'bad op';
     await app.act(create());
     await settle();
-    expect(app.trouble, 'Your PC refused something you did: bad op');
+    expect(app.trouble, 'Refused: bad op');
     expect(
       app.byHand('repair-1'),
       isTrue,

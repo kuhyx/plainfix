@@ -7,6 +7,7 @@ import '../core/guide.dart';
 import '../core/ops.dart';
 import '../core/repair.dart';
 import 'buy_view.dart';
+import 'by_label.dart';
 import 'controller.dart';
 import 'guide_view.dart';
 import 'notice.dart';
@@ -25,8 +26,8 @@ class RepairScreen extends StatelessWidget {
     final navigator = Navigator.of(context);
     final sure = await confirmDestructive(
       context,
-      title: 'Delete this repair?',
-      message: 'The guide, the talk and your files are gone for good.',
+      title: 'Delete',
+      message: app.repair(repairId)?.title ?? '',
     );
     if (!sure) return;
     navigator.pop();
@@ -37,26 +38,17 @@ class RepairScreen extends StatelessWidget {
     if (app.isOnPhone(r.id)) return WorkPanel(app: app, repairId: r.id);
     final wait = app.waitWords(r.id);
     return switch (r.status) {
-      Status.stopped => Notice(
-        [
-          'Do not fix this at home. ${r.messages.last.text}',
-          ?switch (r.messages.last.by) {
-            PhoneBy.small =>
-              'The small model on the phone said this, not Claude. It may be '
-                  'wrong.',
-            PhoneBy.claude => 'Claude on the phone said this.',
-            null => null,
-          },
-        ].join(' '),
-        bad: true,
+      Status.stopped => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Notice('Unsafe: ${r.messages.last.text}', bad: true),
+          if (r.messages.last.by case final by?) ByLabel(by),
+        ],
       ),
       Status.failed => Notice(
-        [
-          'Something went wrong: ${r.error}',
-          if (wait.isNotEmpty) wait,
-        ].join(' '),
+        [r.error, if (wait.isNotEmpty) wait].join(' '),
         bad: true,
-        action: 'Try again',
+        action: 'Retry',
         onAction: () =>
             app.act(RetryTurn(repairId: r.id, at: app.now().toUtc())),
       ),
@@ -77,7 +69,7 @@ class RepairScreen extends StatelessWidget {
   Widget _waiting(String id, String words) => Notice(
     words,
     bad: true,
-    action: 'Try again',
+    action: 'Retry',
     onAction: () {
       app.askAgain(id);
       unawaited(app.sync());
@@ -95,8 +87,8 @@ class RepairScreen extends StatelessWidget {
           appBar: AppBar(),
           body: const EmptyState(
             icon: Icons.delete_outline,
-            title: 'This repair is gone',
-            message: 'It was deleted.',
+            title: 'Deleted',
+            message: '',
           ),
         );
       }
@@ -196,8 +188,8 @@ class WordsView extends StatelessWidget {
   Widget build(BuildContext context) => glossary.isEmpty
       ? const EmptyState(
           icon: Icons.menu_book_outlined,
-          title: 'No hard words',
-          message: 'This guide has only short, well known words.',
+          title: 'Empty',
+          message: '',
         )
       : ListView(
           children: [

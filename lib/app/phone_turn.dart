@@ -72,9 +72,8 @@ class PhoneTurn {
       buildPrompt(repair, describe: (m) => told[m.id]!, today: today),
       rules: rules,
       small: () => _by == PhoneBy.small,
-      onFix: (problems, round, rounds) => onLine(
-        'Sends hard words back: $problems left, try $round of $rounds',
-      ),
+      onFix: (problems, round, rounds) =>
+          onLine('Simplifying: $problems, $round/$rounds'),
       ask: (prompt, round) => round == 0
           ? _first(prompt, [...files.values])
           : _ask(
@@ -149,10 +148,9 @@ class PhoneTurn {
   }
 
   static String _line(PhoneState s) => switch (s.state) {
-    'queued' => 'Waits for its turn on the phone',
-    'starting' => 'Starts Claude on the phone',
-    'loading_model' => 'Loads the small model on the phone',
-    _ when s.engine == 'local' => 'The small model on the phone answers',
-    _ => 'Claude on the phone works on it',
+    'queued' => 'Queued',
+    'starting' => 'Starting',
+    'loading_model' => 'Loading',
+    _ => 'Thinking',
   };
 }

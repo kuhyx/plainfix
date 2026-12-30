@@ -59,18 +59,23 @@ class _NewRepairScreenState extends State<NewRepairScreen> {
   Widget build(BuildContext context) {
     Widget field(
       TextEditingController controller,
-      String label,
-      String hint, {
+      IconData icon,
+      String label, {
+      String? hint,
       int lines = 1,
     }) => TextField(
       controller: controller,
       minLines: lines,
       maxLines: lines == 1 ? 1 : 8,
       textCapitalization: TextCapitalization.sentences,
-      decoration: InputDecoration(labelText: label, hintText: hint),
+      decoration: InputDecoration(
+        prefixIcon: Icon(icon),
+        labelText: label,
+        hintText: hint,
+      ),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('What broke?')),
+      appBar: AppBar(title: const Text('Repair')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -80,8 +85,8 @@ class _NewRepairScreenState extends State<NewRepairScreen> {
               children: [
                 field(
                   _wrong,
-                  'What is wrong?',
-                  'What does it do, or not do? Since when?',
+                  Icons.report_problem_outlined,
+                  'Problem',
                   lines: 4,
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -91,16 +96,11 @@ class _NewRepairScreenState extends State<NewRepairScreen> {
                   onChanged: (m) => setState(() => _media = m),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                field(_name, 'What is it?', 'Maker, name, model'),
+                field(_name, Icons.category_outlined, 'Item', hint: 'Model'),
                 const SizedBox(height: AppSpacing.md),
-                field(_serial, 'Serial number', 'Look at the back or base'),
+                field(_serial, Icons.numbers, 'Serial'),
                 const SizedBox(height: AppSpacing.md),
-                field(
-                  _more,
-                  'What else do you know?',
-                  'Your land, your tools, what you tried',
-                  lines: 2,
-                ),
+                field(_more, Icons.notes, 'Notes', lines: 2),
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton(onPressed: _start, child: const Text('Start')),
               ],

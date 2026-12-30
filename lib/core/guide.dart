@@ -15,9 +15,9 @@ const dangerWarnings = {
 };
 
 enum Sureness {
-  sure('Claude is sure of this.'),
-  likely('This is likely, but not sure.'),
-  guess('This is a guess. It may be wrong.');
+  sure('Sure'),
+  likely('Likely'),
+  guess('Guess');
 
   const Sureness(this.line);
 

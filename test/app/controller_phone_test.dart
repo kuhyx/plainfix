@@ -33,7 +33,7 @@ void main() {
     final held = heldPhone();
     final app = await cutOff(pc, held.phone);
     expect(app.isOnPhone(repairId), isTrue);
-    expect(app.stage(repairId), 'Claude on the phone works on it');
+    expect(app.stage(repairId), 'Thinking');
     expect(app.waitWords(repairId), '');
     await app.watch(repairId);
 
@@ -73,7 +73,7 @@ void main() {
     await app.sync();
     await settle();
     expect(phone.asks, isEmpty);
-    expect(app.waitWords(repairId), contains('may have begun'));
+    expect(app.waitWords(repairId), contains('Offline: PC'));
   });
 
   test('an op the PC refuses leaves the repair free for the phone', () async {

@@ -56,11 +56,11 @@ void main() {
     await more('It must be the port. ' * 60);
     expect(list().pixels, 0);
 
-    await t.tap(find.byTooltip('Show less'));
+    await t.tap(find.byTooltip('Less'));
     await t.pump();
     expect(find.text('Step look'), findsNothing);
     expect(find.text('Thinks'), findsOne);
-    await t.tap(find.byTooltip('Show all Claude does'));
+    await t.tap(find.byTooltip('More'));
     await t.pump();
     expect(find.text('Step look'), findsOne);
 
@@ -71,7 +71,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.byType(WorkPanel), findsNothing);
-    expect(find.text('What is wrong'), findsOne);
+    expect(find.text('Cause'), findsOne);
     await unlink(t, app);
   });
 }

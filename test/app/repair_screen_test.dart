@@ -36,7 +36,7 @@ void main() {
   testWidgets('has a tab for each part of the guide', (t) async {
     await open(t, aRepair());
     expect(find.text('Fix the port'), findsOne);
-    expect(find.text('What is wrong'), findsOne);
+    expect(find.text('Cause'), findsOne);
     await tap(t, 'Talk');
     expect(find.text('The port is dead.'), findsOne);
     await tap(t, 'Buy');
@@ -48,14 +48,14 @@ void main() {
   testWidgets('goes from the guide to the things to get', (t) async {
     await app.dangersRead(aRepair());
     await open(t, aRepair());
-    await tap(t, 'Tick what you have, buy the rest');
-    expect(find.text('Still to get: 1'), findsOne);
+    await tap(t, 'Parts');
+    expect(find.text('0/1'), findsOne);
   });
 
   testWidgets('keeps half-written text while another tab shows', (t) async {
     await open(t, aRepair());
     await tap(t, 'Talk');
-    await type(t, 'Write to Claude', 'half');
+    await type(t, 'Message', 'half');
     await tap(t, 'Words');
     await tap(t, 'Talk');
     expect(find.text('half'), findsOne);
@@ -71,13 +71,13 @@ void main() {
   testWidgets('says so when there are no hard words', (t) async {
     await open(t, aRepair(guide: goodGuide(glossary: const [])));
     await tap(t, 'Words');
-    expect(find.text('No hard words'), findsOne);
+    expect(find.text('Empty'), findsOne);
   });
 
   testWidgets('shows only the talk while there is no guide', (t) async {
     await open(t, aRepair(status: Status.asking, noGuide: true));
     expect(find.byType(TabBar), findsNothing);
-    expect(find.text('Write to Claude'), findsOne);
+    expect(find.text('Message'), findsOne);
   });
 
   testWidgets('deletes only when the user is sure', (t) async {
@@ -86,13 +86,13 @@ void main() {
     await tap(t, 'Cancel');
     expect(app.repair('repair-1'), isNotNull);
     await tap(t, Icons.delete_outline);
-    await tap(t, 'Delete');
+    await tap(t, find.text('Delete').last);
     expect(app.repair('repair-1'), isNull);
   });
 
   testWidgets('says so when the repair is gone', (t) async {
     await show(t, RepairScreen(app: app, repairId: 'none'));
-    expect(find.text('This repair is gone'), findsOne);
+    expect(find.text('Deleted'), findsOne);
   });
 
   testWidgets('says out loud not to fix it at home', (t) async {
@@ -104,7 +104,7 @@ void main() {
         messages: [userSays('It leaks gas.')],
       ),
     );
-    expect(find.text('Do not fix this at home. It leaks gas.'), findsOne);
+    expect(find.text('Unsafe: It leaks gas.'), findsOne);
   });
 
   testWidgets('tells what went wrong, and tries again', (t) async {
@@ -112,8 +112,8 @@ void main() {
       t,
       aRepair(status: Status.failed, noGuide: true, error: 'no net'),
     );
-    expect(find.text('Something went wrong: no net'), findsOne);
-    await tap(t, 'Try again');
+    expect(find.text('no net'), findsOne);
+    await tap(t, 'Retry');
     expect(app.repair('repair-1')!.status, Status.thinking);
   });
 
@@ -123,7 +123,7 @@ void main() {
     app = controller(pc: pc);
     await app.connect(FakePc.address);
     await show(t, RepairScreen(app: app, repairId: 'repair-1'));
-    expect(find.textContaining('Asks your PC how far it is'), findsOne);
+    expect(find.textContaining('Asking'), findsOne);
     pc.progress['repair-1'] = 'Reads ifixit.com';
     await t.pump(const Duration(seconds: 3));
     await t.pump();
@@ -133,10 +133,10 @@ void main() {
     pc.down = true;
     await t.pump(const Duration(seconds: 3));
     await t.pump();
-    expect(find.text('Your PC does not answer.'), findsOne);
+    expect(find.text('Unreachable'), findsOne);
     expect(find.text('Reads ifixit.com'), findsNothing);
     pc.down = false;
-    await t.tap(find.text('Try again'));
+    await t.tap(find.text('Retry'));
     await t.pump();
     await t.pump();
     expect(find.text('Reads ifixit.com'), findsOne);

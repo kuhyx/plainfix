@@ -27,7 +27,7 @@ class TalkView extends StatelessWidget {
           onPressed: () =>
               app.act(RetryTurn(repairId: repair.id, at: app.now().toUtc())),
           icon: const Icon(Icons.fact_check_outlined),
-          label: const Text('Let Claude answer'),
+          label: const Text('Claude'),
         ),
       const SizedBox(height: AppSpacing.md),
       if (repair.status == Status.thinking &&
@@ -37,7 +37,7 @@ class TalkView extends StatelessWidget {
       else
         Composer(
           app: app,
-          hint: 'Write to Claude',
+          hint: 'Message',
           onSend: (text, media) => app.act(
             SendMessage(
               repairId: repair.id,
@@ -142,7 +142,7 @@ class _HandPanelState extends State<HandPanel> {
 
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) showToast(context, 'Copied. Paste it in your Claude chat.');
+    if (mounted) showToast(context, 'Copied');
   }
 
   Future<void> _use({bool anyway = false}) async {
@@ -159,33 +159,55 @@ class _HandPanelState extends State<HandPanel> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.sm,
     children: [
-      const Text(
-        '1. Copy the text.\n'
-        '2. Paste it in a chat with Claude. Add your photos there.\n'
-        '3. Copy the whole answer and paste it here.',
+      // Copy, paste it in a chat with the photos, bring the answer back.
+      const ExcludeSemantics(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: AppSpacing.sm,
+          children: [
+            Icon(Icons.copy),
+            Icon(Icons.arrow_forward),
+            Icon(Icons.forum_outlined),
+            Icon(Icons.add_a_photo_outlined),
+            Icon(Icons.arrow_forward),
+            Icon(Icons.content_paste),
+          ],
+        ),
       ),
-      FilledButton.icon(
-        onPressed: () => _copy(widget.app.handPrompt(widget.repair)),
-        icon: const Icon(Icons.copy),
-        label: const Text('Copy for Claude'),
+      AppTip(
+        word: 'Copy',
+        demo: AppDemo.copy,
+        child: FilledButton.icon(
+          onPressed: () => _copy(widget.app.handPrompt(widget.repair)),
+          icon: const Icon(Icons.copy),
+          label: const Text('Copy'),
+        ),
       ),
       TextField(
         controller: _answer,
         minLines: 2,
         maxLines: 6,
-        decoration: const InputDecoration(hintText: 'Paste the answer here'),
+        decoration: const InputDecoration(
+          prefixIcon: Icon(Icons.content_paste),
+          hintText: 'Answer',
+        ),
       ),
-      FilledButton(onPressed: _use, child: const Text('Use this answer')),
+      FilledButton.icon(
+        onPressed: _use,
+        icon: const Icon(Icons.check),
+        label: const Text('Use'),
+      ),
       if (_problems.isNotEmpty) ...[
-        Text('Faults in this answer: ${_problems.length}'),
+        Text('Faults: ${_problems.length}'),
         for (final p in _problems.take(5)) Text('• $p'),
-        OutlinedButton(
+        OutlinedButton.icon(
           onPressed: () => _copy(fixPrompt(_answer.text, _problems)),
-          child: const Text('Copy the faults for Claude'),
+          icon: const Icon(Icons.copy),
+          label: const Text('Faults'),
         ),
         TextButton(
           onPressed: () => _use(anyway: true),
-          child: const Text('Use it as it is'),
+          child: const Text('Anyway'),
         ),
       ],
     ],

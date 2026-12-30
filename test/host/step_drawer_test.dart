@@ -130,7 +130,7 @@ void main() {
     store.write(aRepair());
     String nothing() => 'I cannot.';
     await draw([nothing, nothing, nothing]);
-    expect(kept().pictureError, 'Claude could not draw it. Step 1: no picture');
+    expect(kept().pictureError, 'Drawing: Step 1: no picture');
     expect(kept().status, Status.ready, reason: 'the guide is still good');
   });
 
@@ -143,7 +143,7 @@ void main() {
       () => 'good.',
     ])..resume();
     await h.idle();
-    expect(kept().pictureError, contains('comes with librsvg'));
+    expect(kept().pictureError, contains('Install: rsvg-convert'));
     render = (_) => ProcessResult(1, 0, '', '');
     h.handle(RetryTurn(repairId: id, at: t0));
     await h.idle();
@@ -153,8 +153,8 @@ void main() {
 
   test('stops when the plan is used up', () async {
     store.write(aRepair());
-    await draw([() => throw const ClaudeFailure('Your plan is used up.')]);
-    expect(kept().pictureError, 'Your plan is used up.');
+    await draw([() => throw const ClaudeFailure('Quota: extra')]);
+    expect(kept().pictureError, 'Quota: extra');
     expect(prompts, hasLength(1));
   });
 
