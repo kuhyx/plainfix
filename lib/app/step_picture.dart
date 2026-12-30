@@ -98,7 +98,7 @@ class _Wait extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.center,
     spacing: AppSpacing.md,
     children: [
-      const CircularProgressIndicator(),
+      const AppProgress(),
       Text(text, textAlign: TextAlign.center),
     ],
   );
