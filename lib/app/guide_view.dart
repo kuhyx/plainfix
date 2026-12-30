@@ -250,10 +250,12 @@ class WarningBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(AppSpacing.xs),
-    child: AppBanner(
-      text,
-      tone: AppPillTone.warning,
-      icon: Icons.warning_amber,
+    child: AppCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(Icons.warning_amber, color: AppPillTone.warning.color),
+        title: Text(text),
+      ),
     ),
   );
 }

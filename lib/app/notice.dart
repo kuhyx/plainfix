@@ -18,11 +18,17 @@ class Notice extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => AppBanner(
-    text,
-    tone: bad ? AppPillTone.danger : AppPillTone.neutral,
-    action: onAction == null
-        ? null
-        : TextButton(onPressed: onAction, child: Text(action)),
+  Widget build(BuildContext context) => AppCard(
+    padding: EdgeInsets.zero,
+    child: ListTile(
+      leading: Icon(
+        bad ? Icons.error_outline : Icons.info_outline,
+        color: bad ? AppPillTone.danger.color : null,
+      ),
+      title: Text(text),
+      trailing: onAction == null
+          ? null
+          : TextButton(onPressed: onAction, child: Text(action)),
+    ),
   );
 }
