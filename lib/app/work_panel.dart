@@ -78,7 +78,7 @@ class _WorkPanelState extends State<WorkPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const LinearProgressIndicator(),
+          const AppProgress(),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
