@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_claude/phone_claude.dart';
 import 'package:phone_claude/testing.dart';
+import 'package:plainfix/app/by_label.dart';
 import 'package:plainfix/app/controller.dart';
 import 'package:plainfix/app/repair_screen.dart';
 import 'package:plainfix/app/step_picture.dart';
@@ -31,6 +32,10 @@ Future<void> open(WidgetTester tester, AppController app) async {
   await turns(tester);
 }
 
+/// [name] in the line that says who answered (the talk also has it as a title).
+Finder byLine(String name) =>
+    find.descendant(of: find.byType(ByLabel), matching: find.text(name));
+
 /// Takes the screen and the app down, so that no timer outlives the test.
 Future<void> shut(WidgetTester tester, AppController app) async {
   await tester.pumpWidget(const SizedBox());
@@ -52,7 +57,7 @@ void main() {
 
     held.waits.last.complete(byClaude);
     await turns(tester);
-    expect(find.text('Answered by Claude on the phone'), findsOneWidget);
+    expect(byLine('Claude'), findsOneWidget);
     expect(find.text('Let Claude answer'), findsNothing);
     final words = [for (final m in app.repair(repairId)!.messages) m];
     expect(words.last.by, PhoneBy.claude);
@@ -67,10 +72,7 @@ void main() {
     );
     await app.act(newRepair());
     await open(tester, app);
-    expect(
-      find.text('Answered by the small model on the phone: check it'),
-      findsOneWidget,
-    );
+    expect(find.text('Check'), findsOneWidget);
     expect(
       inWords(app.repair(repairId)!),
       contains('the small model on the phone, check it'),
@@ -92,7 +94,7 @@ void main() {
     phone.error = null;
     phone.answer = byClaude;
     await tap2(tester, 'Try again');
-    expect(find.text('Answered by Claude on the phone'), findsOneWidget);
+    expect(byLine('Claude'), findsOneWidget);
     await shut(tester, app);
   });
 
@@ -134,7 +136,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Answered by Claude on the phone'), findsWidgets);
+    expect(find.text('Claude'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await unlink(tester, app);
   });
