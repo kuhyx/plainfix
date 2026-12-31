@@ -44,7 +44,7 @@ class BuyView extends StatelessWidget {
     final total = totalPrice(missing);
     final style = Theme.of(context).textTheme.titleMedium;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
       children: [
         Row(
           spacing: AppSpacing.sm,

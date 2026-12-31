@@ -11,15 +11,24 @@ import 'controller.dart';
 
 /// All that the user and Claude said, and a box to say more.
 class TalkView extends StatelessWidget {
-  const TalkView({required this.app, required this.repair, super.key});
+  const TalkView({
+    required this.app,
+    required this.repair,
+    this.heading,
+    super.key,
+  });
 
   final AppController app;
   final Repair repair;
 
+  /// The repair's name, over what was said.
+  final Widget? heading;
+
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AppSpacing.md),
+    padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
     children: [
+      ?heading,
       for (final m in repair.messages) _Bubble(app, repair, m),
       // Said by the small model: Claude can still look at it.
       if (repair.endsSmall && repair.status != Status.thinking)

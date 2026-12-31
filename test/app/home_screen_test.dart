@@ -60,7 +60,7 @@ void main() {
     await show(t, HomeScreen(app: app));
     await tap(t, 'Repair');
     expect(find.byType(NewRepairScreen), findsOne);
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(app.repairs, isEmpty);
     expect(find.text('Repair'), findsOne);
@@ -106,7 +106,7 @@ void main() {
     await show(t, HomeScreen(app: controller()));
     await tap(t, 'Link');
     expect(find.byType(SettingsScreen), findsOne);
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await tap(t, Icons.computer);
     expect(find.byType(SettingsScreen), findsOne);

@@ -17,11 +17,15 @@ class GuideView extends StatefulWidget {
     required this.app,
     required this.repair,
     required this.onNeeds,
+    this.heading,
     super.key,
   });
 
   final AppController app;
   final Repair repair;
+
+  /// The repair's name, over the first page.
+  final Widget? heading;
 
   /// Opens the list of all the user needs.
   final VoidCallback onNeeds;
@@ -63,9 +67,9 @@ class _GuideViewState extends State<GuideView> {
         : _page.clamp(-1, _guide.steps.length);
     return ListView(
       key: ValueKey(page),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
       children: page < 0
-          ? _intro(context)
+          ? [?widget.heading, ..._intro(context)]
           : page == _guide.steps.length
           ? _end(context)
           : _step(context, page),

@@ -69,82 +69,78 @@ class HomeScreen extends StatelessWidget {
     listenable: app,
     builder: (context, _) {
       final repairs = app.repairs;
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Plainfix'),
-          actions: [
-            if (canLink)
-              IconButton(
-                onPressed: () => _settings(context),
-                tooltip: 'PC',
-                icon: const Icon(Icons.computer),
-              ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: KuhyCredit(size: 36, below: true),
+      // With a PC to link, the mark is at the end of the PC page.
+      final credit = canLink ? null : const Center(child: KuhyCredit());
+      return AppPage(
+        name: 'Plainfix',
+        actions: [
+          if (canLink)
+            IconButton(
+              onPressed: () => _settings(context),
+              tooltip: 'PC',
+              icon: const Icon(Icons.computer),
             ),
-          ],
-        ),
+        ],
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _new(context),
           icon: const Icon(Icons.add),
           label: const Text('Repair'),
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (app.trouble.isNotEmpty)
-                Notice(
-                  app.trouble,
-                  bad: true,
-                  action: 'Retry',
-                  onAction: app.sync,
-                )
-              else if (canLink && app.host == null)
-                Notice(
-                  'Unlinked',
-                  action: 'Link',
-                  onAction: () => _settings(context),
-                ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
-                    child: repairs.isEmpty
-                        ? _Empty(onSample: () => _sample(context))
-                        : ListView(
-                            // Room for the button that floats on top.
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.xxl * 2,
-                            ),
-                            children: [
-                              for (final r in repairs)
-                                ListTile(
-                                  leading: Icon(_statusIcon(r)),
-                                  title: Text(
-                                    r.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    statusLine(
-                                      r,
-                                      byHand: app.byHand(r.id),
-                                      stage: app.stage(r.id),
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  onTap: () =>
-                                      _open(Navigator.of(context), r.id),
+        body: Column(
+          children: [
+            if (app.trouble.isNotEmpty)
+              Notice(
+                app.trouble,
+                bad: true,
+                action: 'Retry',
+                onAction: app.sync,
+              )
+            else if (canLink && app.host == null)
+              Notice(
+                'Unlinked',
+                action: 'Link',
+                onAction: () => _settings(context),
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
+                  child: repairs.isEmpty
+                      ? _Empty(onSample: () => _sample(context), credit: credit)
+                      : ListView(
+                          // Room for the buttons that float on top.
+                          padding:
+                              const EdgeInsets.only(
+                                bottom: AppSpacing.xxl * 2,
+                              ) +
+                              (canLink ? AppPage.room : EdgeInsets.zero),
+                          children: [
+                            for (final r in repairs)
+                              ListTile(
+                                leading: Icon(_statusIcon(r)),
+                                title: Text(
+                                  r.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                            ],
-                          ),
-                  ),
+                                subtitle: Text(
+                                  statusLine(
+                                    r,
+                                    byHand: app.byHand(r.id),
+                                    stage: app.stage(r.id),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () => _open(Navigator.of(context), r.id),
+                              ),
+                            ?credit,
+                          ],
+                        ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     },
@@ -152,9 +148,10 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.onSample});
+  const _Empty({required this.onSample, required this.credit});
 
   final VoidCallback onSample;
+  final Widget? credit;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -166,6 +163,7 @@ class _Empty extends StatelessWidget {
           message: '',
         ),
         TextButton(onPressed: onSample, child: const Text('Sample')),
+        ?credit,
       ],
     ),
   );

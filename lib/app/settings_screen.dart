@@ -1,4 +1,5 @@
 import 'package:design_system/design_system.dart';
+import 'package:kuhy_credit/kuhy_credit.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'controller.dart';
@@ -50,46 +51,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('PC')),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.terminal),
-                title: SelectableText('plainfix_host'),
+  Widget build(BuildContext context) => AppPage(
+    name: 'PC',
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.terminal),
+              title: SelectableText('plainfix_host'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            TextField(
+              controller: _address,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Address',
+                hintText: '192.168.1.5',
               ),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                controller: _address,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Address',
-                  hintText: '192.168.1.5',
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _code,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(labelText: 'Code'),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _busy ? null : _connect,
-                child: const Text('Link'),
-              ),
-              if (widget.app.host != null)
-                TextButton(onPressed: _unlink, child: const Text('Unlink')),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _code,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(labelText: 'Code'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: _busy ? null : _connect,
+              child: const Text('Link'),
+            ),
+            if (widget.app.host != null)
+              TextButton(onPressed: _unlink, child: const Text('Unlink')),
+            const SizedBox(height: AppSpacing.lg),
+            const Center(child: KuhyCredit()),
+          ],
         ),
       ),
     ),

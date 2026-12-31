@@ -83,9 +83,9 @@ class RepairScreen extends StatelessWidget {
       final repair = app.repair(repairId);
       // Deleted here or on another device.
       if (repair == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: const EmptyState(
+        return const AppPage(
+          name: 'Repair',
+          body: EmptyState(
             icon: Icons.delete_outline,
             title: 'Deleted',
             message: '',
@@ -93,61 +93,67 @@ class RepairScreen extends StatelessWidget {
         );
       }
       final guide = repair.guide;
-      final talk = TalkView(app: app, repair: repair);
-      final screen = Scaffold(
-        appBar: AppBar(
-          title: Text(repair.title),
-          actions: [
-            IconButton(
-              onPressed: () => _delete(context),
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
+      // The name, and the button that deletes what it names.
+      final heading = Row(
+        children: [
+          Expanded(
+            child: Text(
+              repair.title,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-          ],
-          bottom: guide == null
-              ? null
-              : const TabBar(
-                  tabs: [
-                    Tab(text: 'Guide'),
-                    Tab(text: 'Talk'),
-                    Tab(text: 'Buy'),
-                    Tab(text: 'Words'),
-                  ],
-                ),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              ?_notice(repair),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
-                    child: guide == null
-                        ? talk
-                        : TabBarView(
-                            children: [
-                              _Kept(
-                                Builder(
-                                  builder: (context) => GuideView(
-                                    app: app,
-                                    repair: repair,
-                                    onNeeds: () =>
-                                        DefaultTabController.of(context)
-                                            .animateTo(2),
-                                  ),
+          ),
+          IconButton(
+            onPressed: () => _delete(context),
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      );
+      final talk = TalkView(app: app, repair: repair, heading: heading);
+      final screen = AppPage(
+        name: repair.title,
+        tabs: guide == null
+            ? null
+            : const TabBar(
+                tabs: [
+                  Tab(text: 'Guide'),
+                  Tab(text: 'Talk'),
+                  Tab(text: 'Buy'),
+                  Tab(text: 'Words'),
+                ],
+              ),
+        body: Column(
+          children: [
+            ?_notice(repair),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
+                  child: guide == null
+                      ? talk
+                      : TabBarView(
+                          children: [
+                            _Kept(
+                              Builder(
+                                builder: (context) => GuideView(
+                                  app: app,
+                                  repair: repair,
+                                  heading: heading,
+                                  onNeeds: () =>
+                                      DefaultTabController.of(context)
+                                          .animateTo(2),
                                 ),
                               ),
-                              _Kept(talk),
-                              BuyView(app: app, repair: repair),
-                              WordsView(guide.glossary),
-                            ],
-                          ),
-                  ),
+                            ),
+                            _Kept(talk),
+                            BuyView(app: app, repair: repair),
+                            WordsView(guide.glossary),
+                          ],
+                        ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
       return guide == null
@@ -192,6 +198,7 @@ class WordsView extends StatelessWidget {
           message: '',
         )
       : ListView(
+          padding: AppPage.room,
           children: [
             for (final e in glossary)
               ListTile(

@@ -74,37 +74,31 @@ class _NewRepairScreenState extends State<NewRepairScreen> {
         hintText: hint,
       ),
     );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Repair')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              children: [
-                field(
-                  _wrong,
-                  Icons.report_problem_outlined,
-                  'Problem',
-                  lines: 4,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                MediaField(
-                  app: widget.app,
-                  media: _media,
-                  onChanged: (m) => setState(() => _media = m),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                field(_name, Icons.category_outlined, 'Item', hint: 'Model'),
-                const SizedBox(height: AppSpacing.md),
-                field(_serial, Icons.numbers, 'Serial'),
-                const SizedBox(height: AppSpacing.md),
-                field(_more, Icons.notes, 'Notes', lines: 2),
-                const SizedBox(height: AppSpacing.lg),
-                FilledButton(onPressed: _start, child: const Text('Start')),
-              ],
-            ),
+    return AppPage(
+      name: 'Repair',
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kProseMaxWidth),
+          child: ListView(
+            // The end clears the back button a window draws.
+            padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
+            children: [
+              field(_wrong, Icons.report_problem_outlined, 'Problem', lines: 4),
+              const SizedBox(height: AppSpacing.md),
+              MediaField(
+                app: widget.app,
+                media: _media,
+                onChanged: (m) => setState(() => _media = m),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              field(_name, Icons.category_outlined, 'Item', hint: 'Model'),
+              const SizedBox(height: AppSpacing.md),
+              field(_serial, Icons.numbers, 'Serial'),
+              const SizedBox(height: AppSpacing.md),
+              field(_more, Icons.notes, 'Notes', lines: 2),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(onPressed: _start, child: const Text('Start')),
+            ],
           ),
         ),
       ),
