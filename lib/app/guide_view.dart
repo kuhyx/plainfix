@@ -257,7 +257,10 @@ class WarningBox extends StatelessWidget {
     child: AppCard(
       padding: EdgeInsets.zero,
       child: ListTile(
-        leading: Icon(Icons.warning_amber, color: AppPillTone.warning.color),
+        leading: Icon(
+          Icons.warning_amber,
+          color: context.statusColors.warning,
+        ),
         title: Text(text),
       ),
     ),

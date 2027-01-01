@@ -46,8 +46,9 @@ class BuyView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md) + AppPage.room,
       children: [
-        Row(
+        Wrap(
           spacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Icon(
               missing.isEmpty

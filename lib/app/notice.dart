@@ -23,7 +23,7 @@ class Notice extends StatelessWidget {
     child: ListTile(
       leading: Icon(
         bad ? Icons.error_outline : Icons.info_outline,
-        color: bad ? AppPillTone.danger.color : null,
+        color: bad ? context.statusColors.danger : null,
       ),
       title: Text(text),
       trailing: onAction == null
