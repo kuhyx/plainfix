@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuhy_credit/kuhy_credit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plainfix/app/app.dart';
 import 'package:plainfix/app/controller.dart';
@@ -116,6 +117,23 @@ void main() {
     await show(t, HomeScreen(app: controller(), canLink: false));
     expect(find.text('Link'), findsNothing);
     expect(find.byIcon(Icons.computer), findsNothing);
+  });
+
+  testWidgets('a full list ends with the credit where no PC can be linked', (
+    t,
+  ) async {
+    final app = controller();
+    await app.addLocal(aRepair(id: 'one'));
+    await show(t, HomeScreen(app: app, canLink: false));
+    final credit = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(KuhyCredit),
+    );
+    expect(credit, findsOne);
+    expect(
+      t.getTopLeft(credit).dy,
+      greaterThan(t.getBottomLeft(find.byType(ListTile)).dy - 1),
+    );
   });
 
   testWidgets('tells when the PC is gone, and tries again', (t) async {
