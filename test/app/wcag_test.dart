@@ -101,7 +101,9 @@ void main() {
     }
   });
 
-  testWidgets('a repair that is gone, and an empty list to buy', (tester) async {
+  testWidgets('a repair that is gone, and an empty list to buy', (
+    tester,
+  ) async {
     final app = controller();
     await open(tester, RepairScreen(app: app, repairId: 'none'));
     await expectWcagAaa(tester);
